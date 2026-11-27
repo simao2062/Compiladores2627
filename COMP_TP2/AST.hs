@@ -1,0 +1,22 @@
+--representação da AST(Abstract Syntax Tree) do Pascal, com construtores de dados para cada tipo de nó
+--ele constrói um valor usando os construtores de dados
+module AST where
+
+data VarDecl = VarDecl [String] PascalType
+    deriving (Show, Eq)
+
+data PascalType
+    = IntegerType
+    | RealType
+    deriving (Show, Eq)
+
+data Expr
+    = NumberExpr Double
+    | VariableExpr String
+    | BinaryExpr BinOp Expr Expr
+    deriving (Show, Eq)
+
+data BinOp
+    = Add | Subtract 
+    | Multiply | Divide
+    deriving (Show, Eq)

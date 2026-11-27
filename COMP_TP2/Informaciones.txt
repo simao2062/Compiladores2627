@@ -1,0 +1,7 @@
+- exemplo:
+t2 := t1 + 3 === AssignBinOp "t2" (VarAtom "t1") PLUS (Number 3.0)
+
+- Para compilar e testar expr. aritm.:
+alex Lexer.x -o Lexer.hs
+happy Parser.y -o Parser.hs
+ghc Main.hs Lexer.hs Parser.hs -o test && printf 'x - 2*5\n' | ./test
