@@ -8,15 +8,30 @@ data VarDecl = VarDecl [String] PascalType
 data PascalType
     = IntegerType
     | RealType
+    | BooleanType
+    deriving (Show, Eq)
+
+data Stmt
+    = AssignStmt String Expr
+    | IfStmt Expr [Stmt] (Maybe [Stmt])
     deriving (Show, Eq)
 
 data Expr
     = NumberExpr Double
     | VariableExpr String
     | BinaryExpr BinOp Expr Expr
+    | BooleanExpr Bool
+    | UnaryExpr UnOp Expr
     deriving (Show, Eq)
 
 data BinOp
     = Add | Subtract 
     | Multiply | Divide
+    | EqualTo | NotEqualTo
+    | LessThan | LessEqualTo
+    | GreaterThan | GreaterEqualTo
+    | And | Or
+    deriving (Show, Eq)
+
+data UnOp = Not
     deriving (Show, Eq)

@@ -5,3 +5,8 @@ t2 := t1 + 3 === AssignBinOp "t2" (VarAtom "t1") PLUS (Number 3.0)
 alex Lexer.x -o Lexer.hs
 happy Parser.y -o Parser.hs
 ghc Main.hs Lexer.hs Parser.hs -o test && printf 'x - 2*5\n' | ./test
+
+- Para compilar e testar expr. bool.:
+alex Lexer.x -o Lexer.hs
+happy Parser.y -o Parser.hs
+ghc Main.hs Lexer.hs Parser.hs -o test && printf '3 + 2 < 6 and not false\n' | ./test

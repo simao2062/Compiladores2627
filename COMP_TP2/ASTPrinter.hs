@@ -9,8 +9,13 @@ prettyPrintAST = unlines . render 0
         case expression of
             NumberExpr value ->
                 [indent depth ++ "NumberExpr " ++ show value]
+            BooleanExpr value ->
+                [indent depth ++ "BooleanExpr " ++ show value]
             VariableExpr name ->
                 [indent depth ++ "VariableExpr " ++ name]
+            UnaryExpr operator operand ->
+                (indent depth ++ "UnaryExpr " ++ show operator)
+                    : render (depth + 1) operand
             BinaryExpr operator left right ->
                 (indent depth ++ "BinaryExpr " ++ show operator)
                     : render (depth + 1) left

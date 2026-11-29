@@ -19,9 +19,16 @@ $white+    ; --ignorar carateres "brancos"(espaços, tabulaçoes e mud de linha)
 @number { \s -> Number (read s)} --reconhece nºs e converte para Double
 \{ [^\}]* \};                    --ignora os comentários {...}
 --@string     { \s -> StringLiteral (drop 1 (take (length s - 1) s) ) }
-@identifier { \s -> Identifier s }  --envia todas as palavras que não são palavras reservadas para a função identifierToken
+@identifier { identifierToken }
 
 -- reconhece operadores aritméticos, parenteses
+">="    { \_ -> GreaterEqual }  -- \_ ignora o texto recebido, enquanto que \s recebe o txt reconhecido
+"<="    { \_ -> LessEqual }
+"<>"    { \_ -> NotEqual }
+"="     { \_ -> Equal }
+"<"     { \_ -> Less }
+">"     { \_ -> Greater }
+
 "+"    {\_ -> Plus}
 "-"    {\_ -> Minus}
 "*"    {\_ -> Times}
@@ -32,12 +39,66 @@ $white+    ; --ignorar carateres "brancos"(espaços, tabulaçoes e mud de linha)
 {
 data Token
        = Number Double
-       | Identifier String
+        | Identifier String
+        | KProgram
+        | KVar
+        | KBegin
+        | KEnd
+        | KInteger
+        | KReal
+        | KChar
+        | KString
+        | KWriteln
+        | KReadln
+        | KTrue
+        | KFalse
         | Plus
         | Minus
         | Times
         | Division
         | LParen
         | RParen
+        | KBoolean
+        | Equal
+        | NotEqual
+        | Less
+        | LessEqual
+        | Greater
+        | GreaterEqual
+        | KIf
+        | KThen
+        | KElse
+        | KAnd
+        | KOr
+        | KNot
+        | KWhile
+        | KDo
         deriving (Show, Eq)
+
+-- decide se a palavra é reservada ou um identificador
+identifierToken :: String -> Token
+identifierToken s =
+    case map toLower s of
+        "program" -> KProgram
+        "var"     -> KVar
+        "begin"   -> KBegin
+        "end"     -> KEnd
+        "integer" -> KInteger
+        "real"    -> KReal
+        "boolean" -> KBoolean
+        "char"    -> KChar
+        "string"  -> KString
+        "writeln" -> KWriteln
+        "readln"  -> KReadln
+        "true"    -> KTrue
+        "false"   -> KFalse
+        "if"      -> KIf
+        "then"    -> KThen
+        "else"    -> KElse
+        "while"   -> KWhile
+        "do"      -> KDo
+        "and"     -> KAnd
+        "or"      -> KOr
+        "not"     -> KNot
+        _         -> Identifier (map toLower s) --se nao for nenhuma das anteriores, devolve id com letras minusculas
 }
