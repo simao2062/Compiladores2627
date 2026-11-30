@@ -5,13 +5,17 @@ import AST
 import Lexer
 }
 
-%name parse Expr
+%name parse Input
 %tokentype { Token }
 %error { parseError }
 
 %token
     number     { Number $$ }
     identifier { Identifier $$ }
+    read       { KRead }
+    readln     {KReadln}
+    write      { KWrite }
+    writeln    {KWriteln}
     true       {KTrue}
     false      {KFalse}
     and        {KAnd}
@@ -30,6 +34,10 @@ import Lexer
     '='        {Equal}
     '<'        {Less}
     '>'        {Greater}
+    ':='       {Assign}
+    ';'        {Semicolon}
+    ','        {Comma}
+    ':'        {Colon}
 
 --A precedência aumenta de cima para baixo.
 %left or
@@ -40,6 +48,54 @@ import Lexer
 %left '*' '/'
 
 %%
+
+Input
+    : Expr
+        { ExpressionInput $1 }
+    | StmtList
+        { StatementsInput $1 }
+
+StmtList
+    : Stmt
+        { [$1] }
+    | StmtList ';' Stmt
+        { $1 ++ [$3] }
+    | StmtList ';'
+        { $1 }
+
+Stmt
+    : identifier ':=' Expr
+        { AssignStmt $1 $3 }
+    | read '(' IdentList ')'
+        { ReadStmt $3 }
+    | readln '(' IdentList ')'
+        { ReadStmt $3 }
+    | readln
+        { ReadLineStmt }
+    | write '(' WriteArgs ')'
+        { WriteStmt $3 }
+    | writeln '(' WriteArgs ')'
+        { WriteLineStmt $3 }
+    | writeln '(' ')'
+        { WriteLineStmt [] }
+
+IdentList
+    : identifier
+        { [$1] }
+    | IdentList ',' identifier
+        { $1 ++ [$3] }
+
+WriteArgs
+    : WriteArg
+        { [$1] }
+    | WriteArgs ',' WriteArg
+        { $1 ++ [$3] }
+
+WriteArg
+    : Expr
+        { WriteExpr $1 }
+    | Expr ':' number ':' number
+        { WriteFormat $1 $3 $5 }
 
 Expr
     : Expr '+' Expr 

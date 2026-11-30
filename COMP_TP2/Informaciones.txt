@@ -10,3 +10,15 @@ ghc Main.hs Lexer.hs Parser.hs -o test && printf 'x - 2*5\n' | ./test
 alex Lexer.x -o Lexer.hs
 happy Parser.y -o Parser.hs
 ghc Main.hs Lexer.hs Parser.hs -o test && printf '3 + 2 < 6 and not false\n' | ./test
+
+- Para testar read/write (valores inteiros e booleanos):
+alex Lexer.x -o Lexer.hs
+happy Parser.y -o Parser.hs
+ghc Main.hs Lexer.hs Parser.hs -o test && printf 'x := 7; readln(x); writeln(x)\n' | ./test
+
+O programa mostra as instruções intermédias e grava o MIPS em output.s.
+No MARS, syscall 5 lê inteiros e syscall 1 imprime inteiros/booleanos (false=0,
+true=1). write não acrescenta quebra de linha; writeln acrescenta.
+readln sem argumentos descarta os caracteres até ao fim da linha.
+Argumentos formatados (expr:largura:precisão) e números reais ainda não são
+suportados pelo backend MIPS atual.

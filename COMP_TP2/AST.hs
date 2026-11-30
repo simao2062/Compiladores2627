@@ -13,7 +13,21 @@ data PascalType
 
 data Stmt
     = AssignStmt String Expr
+    | ReadStmt [String]
+    | WriteStmt [WriteArg]
+    | ReadLineStmt
+    | WriteLineStmt [WriteArg]
     | IfStmt Expr [Stmt] (Maybe [Stmt])
+    deriving (Show, Eq)
+
+data Input
+    = ExpressionInput Expr
+    | StatementsInput [Stmt]
+    deriving (Show, Eq)
+
+data WriteArg
+    = WriteExpr Expr
+    | WriteFormat Expr Double Double
     deriving (Show, Eq)
 
 data Expr

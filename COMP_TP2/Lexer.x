@@ -29,6 +29,10 @@ $white+    ; --ignorar carateres "brancos"(espaços, tabulaçoes e mud de linha)
 "<"     { \_ -> Less }
 ">"     { \_ -> Greater }
 
+":="   { \_ -> Assign }
+";"    { \_ -> Semicolon }
+","    { \_ -> Comma }
+":"    { \_ -> Colon }
 "+"    {\_ -> Plus}
 "-"    {\_ -> Minus}
 "*"    {\_ -> Times}
@@ -48,8 +52,10 @@ data Token
         | KReal
         | KChar
         | KString
-        | KWriteln
+        | KRead
         | KReadln
+        | KWrite
+        | KWriteln
         | KTrue
         | KFalse
         | Plus
@@ -73,6 +79,10 @@ data Token
         | KNot
         | KWhile
         | KDo
+        | Assign
+        | Semicolon
+        | Comma
+        | Colon
         deriving (Show, Eq)
 
 -- decide se a palavra é reservada ou um identificador
@@ -88,8 +98,10 @@ identifierToken s =
         "boolean" -> KBoolean
         "char"    -> KChar
         "string"  -> KString
-        "writeln" -> KWriteln
+        "read"    -> KRead
         "readln"  -> KReadln
+        "write"   -> KWrite
+        "writeln" -> KWriteln
         "true"    -> KTrue
         "false"   -> KFalse
         "if"      -> KIf

@@ -1,6 +1,12 @@
-module ASTPrinter (prettyPrintAST) where
+module ASTPrinter (prettyPrintAST, prettyPrintInput) where
 
 import AST
+
+prettyPrintInput :: Input -> String
+prettyPrintInput input =
+    case input of
+        ExpressionInput expression -> prettyPrintAST expression
+        StatementsInput statements -> unlines (map show statements)
 
 prettyPrintAST :: Expr -> String
 prettyPrintAST = unlines . render 0

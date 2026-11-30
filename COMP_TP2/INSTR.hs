@@ -10,6 +10,11 @@ data Instr
     = Assign Temp Atom                  --VAR := atom
     | AssignBinOp Temp Atom InstrBinOp Atom  --VAR := atom binop atom
     | AssignUnOp Temp InstrUnOp Atom
+    | StoreVar Var Atom
+    | ReadVar Var
+    | ReadLine
+    | WriteValue Atom
+    | WriteNewline
     deriving (Show, Eq)
 
 data Atom  --pode ser variável ou num
@@ -39,16 +44,51 @@ data InstrBinOp
 data InstrUnOp = NOT
     deriving (Show, Eq)
 
---inicia num e devolve instr e o temp final
+--inicia num e devolve instr e o temp final que guarda o res
 compileExpr :: AST.Expr -> ([Instr], Temp)
 compileExpr expression =
     let (instructions, result, _) = compileFrom 1 expression
     in (instructions, result)
 
+--verifica nomes com tabela de símbolos antes de compilar
 compileExprChecked :: SymbolTable -> AST.Expr -> Either String ([Instr], Temp)
 compileExprChecked symbols expression = do
     validateExpr symbols expression
     pure (compileExpr expression)
+
+compileStatements :: [AST.Stmt] -> Either String [Instr]
+compileStatements = fmap concat . mapM compileStatement
+
+--trata atribuições, reads e writes
+compileStatement :: AST.Stmt -> Either String [Instr]
+compileStatement statement =
+    case statement of
+        AST.AssignStmt name expression ->
+            let (instructions, resultTemp) = compileExpr expression
+            in Right (instructions ++ [StoreVar name (TempAtom resultTemp)])
+        AST.ReadStmt names ->
+            Right (map ReadVar names)
+        AST.ReadLineStmt ->
+            Right [ReadLine]
+        AST.WriteStmt arguments ->
+            compileWriteArgs arguments
+        AST.WriteLineStmt arguments ->
+            (++ [WriteNewline]) <$> compileWriteArgs arguments
+        AST.IfStmt _ _ _ ->
+            Left "MIPS code generation for if statements is not implemented yet."
+
+--compila cada arg do write/writeln
+compileWriteArgs :: [AST.WriteArg] -> Either String [Instr]
+compileWriteArgs = fmap concat . mapM compileWriteArg
+
+compileWriteArg :: AST.WriteArg -> Either String [Instr]
+compileWriteArg argument =
+    case argument of
+        AST.WriteExpr expression ->
+            let (instructions, resultTemp) = compileExpr expression
+            in Right (instructions ++ [WriteValue (TempAtom resultTemp)])
+        AST.WriteFormat _ _ _ ->
+            Left "Formatted write arguments are not supported by the integer MIPS backend."
 
 --compila árvore recursivamente, recebe prox num do temp e devolve instr geradas, o temp com resultado e prox num
 compileFrom :: Int -> AST.Expr -> ([Instr], Temp, Int)
@@ -92,6 +132,10 @@ compileFrom nextTemp expression =
 makeTemp :: Int -> Temp
 makeTemp number = "t" ++ show number
 
+
+--------------------- Converter e imprimir instruções ---------------------
+
+
 --converte ops da AST para ops das Instr
 toInstrBinOp :: AST.BinOp -> InstrBinOp
 toInstrBinOp operator =
@@ -127,6 +171,16 @@ renderInstr instruction =
         AssignUnOp destination operator operand ->
             destination ++ " := " ++ renderInstrUnOp operator
                 ++ " " ++ renderAtom operand
+        StoreVar name atom ->
+            name ++ " := " ++ renderAtom atom
+        ReadVar name ->
+            "read " ++ name
+        ReadLine ->
+            "readline"
+        WriteValue atom ->
+            "write " ++ renderAtom atom
+        WriteNewline ->
+            "writeln"
 
 --formata os Atoms para imprimir
 renderAtom :: Atom -> String
@@ -163,21 +217,20 @@ renderInstrUnOp operator =
 --------------------- CRIAÇAO DO CODIGO EM MIPS (não otimizado, s. aloc. registos) ---------------------
 
 
+--escreve assembly num ficheiro
 printMIPS :: FilePath -> [Instr] -> IO ()
 printMIPS filePath instructions =
     case generateMIPS instructions of
         Left message -> ioError (userError message)
         Right source -> writeFile filePath source
 
+--constrói texto MIPS completo(dados, temp e cód de saída)
 generateMIPS :: [Instr] -> Either String String
 generateMIPS instructions = do
-    translated <- mapM (translateInstr tempOffsets) instructions
-    let variables = nub
-            [ name
-            | instruction <- instructions
-            , atom <- instructionAtoms instruction
-            , VarAtom name <- [atom]
-            ]
+    translated <- mapM
+        (\(index, instruction) -> translateInstr tempOffsets index instruction)
+        (zip [0 ..] instructions)
+    let variables = nub (concatMap instructionVariables instructions)
         frameSize = alignToEight (8 + 4 * length destinations)
         dataSection =
             [".data", ".align 2"]
@@ -202,14 +255,15 @@ generateMIPS instructions = do
             ]
     pure (unlines (dataSection ++ textSection ++ concat translated ++ endSection))
   where
-    destinations = map instructionDestination instructions
+    destinations = [temp | Just temp <- map instructionDestination instructions]
     tempOffsets =
         [ (temp, -12 - 4 * index)
         | (temp, index) <- zip destinations [0 ..]
         ]
 
-translateInstr :: [(Temp, Int)] -> Instr -> Either String [String]
-translateInstr tempOffsets instruction =
+--traduz instr intermédia
+translateInstr :: [(Temp, Int)] -> Int -> Instr -> Either String [String]
+translateInstr tempOffsets index instruction =
     case instruction of
         Assign destination atom -> do
             destinationOffset <- lookupTempOffset tempOffsets destination
@@ -235,7 +289,41 @@ translateInstr tempOffsets instruction =
                        , "    sw $t2, " ++ show destinationOffset ++ "($fp)"
                        ]
                 )
+        StoreVar name atom -> do
+            load <- loadAtom tempOffsets "$t0" atom
+            pure (load ++ ["    sw $t0, " ++ name])
+        ReadVar name ->
+            pure
+                [ "    li $v0, 5"
+                , "    syscall"
+                , "    sw $v0, " ++ name
+                ]
+        ReadLine ->
+            let loopLabel = "_readline_" ++ show index
+            in pure
+                [ loopLabel ++ ":"
+                , "    li $v0, 12"
+                , "    syscall"
+                , "    li $t0, 10"
+                , "    bne $v0, $t0, " ++ loopLabel
+                ]
+        WriteValue atom -> do
+            load <- loadAtom tempOffsets "$t0" atom
+            pure
+                ( load
+                    ++ [ "    move $a0, $t0"
+                       , "    li $v0, 1"
+                       , "    syscall"
+                       ]
+                )
+        WriteNewline ->
+            pure
+                [ "    li $a0, 10"
+                , "    li $v0, 11"
+                , "    syscall"
+                ]
 
+--carrega num, bool, var ou temp para um reg
 loadAtom :: [(Temp, Int)] -> String -> Atom -> Either String [String]
 loadAtom _ register (Number value) = do
     immediate <- mipsInteger value
@@ -248,18 +336,21 @@ loadAtom tempOffsets register (TempAtom temp) = do
     offset <- lookupTempOffset tempOffsets temp
     pure ["    lw " ++ register ++ ", " ++ show offset ++ "($fp)"]
 
+--encontra pos de um temp na stack
 lookupTempOffset :: [(Temp, Int)] -> Temp -> Either String Int
 lookupTempOffset tempOffsets temp =
     case lookup temp tempOffsets of
         Just offset -> Right offset
         Nothing -> Left ("MIPS: temporary " ++ temp ++ " has no stack slot")
 
-instructionDestination :: Instr -> Temp
+--ajuda a ver temps e vars usados
+instructionDestination :: Instr -> Maybe Temp
 instructionDestination instruction =
     case instruction of
-        Assign destination _ -> destination
-        AssignBinOp destination _ _ _ -> destination
-        AssignUnOp destination _ _ -> destination
+        Assign destination _ -> Just destination
+        AssignBinOp destination _ _ _ -> Just destination
+        AssignUnOp destination _ _ -> Just destination
+        _ -> Nothing
 
 instructionAtoms :: Instr -> [Atom]
 instructionAtoms instruction =
@@ -267,7 +358,21 @@ instructionAtoms instruction =
         Assign _ atom -> [atom]
         AssignBinOp _ left _ right -> [left, right]
         AssignUnOp _ _ operand -> [operand]
+        StoreVar _ atom -> [atom]
+        WriteValue atom -> [atom]
+        ReadVar _ -> []
+        ReadLine -> []
+        WriteNewline -> []
 
+instructionVariables :: Instr -> [Var]
+instructionVariables instruction =
+    [name | VarAtom name <- instructionAtoms instruction]
+        ++ case instruction of
+            StoreVar name _ -> [name]
+            ReadVar name -> [name]
+            _ -> []
+
+--escolhe instr MIPS
 mipsOperator :: InstrBinOp -> String
 mipsOperator operator =
     case operator of
@@ -289,6 +394,7 @@ mipsUnOperator operator =
     case operator of
         NOT -> "seq"
 
+--valida nums inteiros
 mipsInteger :: Double -> Either String Integer
 mipsInteger value
     | isNaN value || isInfinite value =
