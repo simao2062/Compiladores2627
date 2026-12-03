@@ -16,6 +16,21 @@ alex Lexer.x -o Lexer.hs
 happy Parser.y -o Parser.hs
 ghc Main.hs Lexer.hs Parser.hs -o test && printf 'x := 7; readln(x); writeln(x)\n' | ./test
 
+- Para testar atribuições e uso de uma variável no cálculo seguinte:
+ghc Main.hs Lexer.hs Parser.hs -o test && printf 'x := 7; y := x * 2; writeln(y)\n' | ./test
+
+- Para testar if/then/else no MARS:
+alex Lexer.x -o Lexer.hs
+happy Parser.y -o Parser.hs
+ghc Main.hs Lexer.hs Parser.hs -o test && printf 'if 2 < 3 then writeln(1) else writeln(2)\n' | ./test
+Abrir output.s no MARS; o resultado esperado é 1.
+
+- Para testar while no MARS:
+alex Lexer.x -o Lexer.hs
+happy Parser.y -o Parser.hs
+ghc Main.hs Lexer.hs Parser.hs -o test && printf 'i := 0; while i < 3 do begin writeln(i); i := i + 1 end\n' | ./test
+Abrir output.s no MARS; o resultado esperado é 0, 1, 2 (um por linha).
+
 O programa mostra as instruções intermédias e grava o MIPS em output.s.
 No MARS, syscall 5 lê inteiros e syscall 1 imprime inteiros/booleanos (false=0,
 true=1). write não acrescenta quebra de linha; writeln acrescenta.

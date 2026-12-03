@@ -25,4 +25,4 @@ main = do
     mapM_ (putStrLn . renderInstr) instructions
     maybe (pure ()) (putStrLn . ("Resultado em: " ++)) resultTemp
     printMIPS "output.s" instructions
-    putStrLn "Código MIPS escrito em output.s"
+    putStrLn "Ver MIPS escrito em output.s"

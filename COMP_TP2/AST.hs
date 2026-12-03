@@ -17,7 +17,9 @@ data Stmt
     | WriteStmt [WriteArg]
     | ReadLineStmt
     | WriteLineStmt [WriteArg]
+    | BlockStmt [Stmt]
     | IfStmt Expr [Stmt] (Maybe [Stmt])
+    | WhileStmt Expr [Stmt]
     deriving (Show, Eq)
 
 data Input

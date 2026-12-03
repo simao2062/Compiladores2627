@@ -10,9 +10,29 @@
 - compileExprChecked valida os nomes de uma expressão com uma tabela existente
   antes de gerar código intermédio.
 
-- O parser atual aceita expressões aritméticas e booleanas, mas ainda não
-  declarações Pascal. Por isso, a tabela ainda não é construída automaticamente
-  pelo Main; essa ligação será feita quando o parser aceitar programas.
+- O parser atual aceita expressões aritméticas/booleanas e statements, mas ainda
+  não declarações Pascal. buildSymbolTable converte declarações VarDecl para
+  tipos da tabela; compileExprChecked e compileStatementsChecked validam nomes
+  quando recebem uma tabela. Main ainda não chama estes métodos porque o parser
+  não fornece declarações. A validação confirma existência, não compatibilidade
+  de tipos.
 - Booleanos suportados: true, false, not, and, or e comparações =, <>, <, <=,
   > e >=. Os valores booleanos são representados em MIPS como 0 (false) e
   1 (true); and/or são operações bitwise sobre estes valores.
+
+- Atribuições simples também são suportadas, por exemplo:
+  x := 7; y := x * 2; writeln(y)
+  A variável de destino é reservada na secção .data e recebe o resultado
+  calculado pela expressão à direita. Ainda não há verificação de declarações
+  nem de compatibilidade de tipos, pois o parser de programas e declarações
+  ainda não está integrado.
+
+- Condicionais if/then/else também são compiladas. O código intermédio usa
+  ifFalse/goto e rótulos; o MIPS usa beq/j. Os corpos podem ser uma instrução
+  ou um bloco begin/end. Exemplo:
+  if 2 < 3 then begin writeln(1); writeln(2) end else writeln(3)
+
+- Ciclos while também são compilados. O gerador marca o início do ciclo,
+  volta a avaliar a condição em cada iteração e salta para o fim quando ela
+  é falsa. Exemplo:
+  i := 0; while i < 3 do begin writeln(i); i := i + 1 end

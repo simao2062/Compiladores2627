@@ -12,12 +12,19 @@ import Lexer
 %token
     number     { Number $$ }
     identifier { Identifier $$ }
+    begin      { KBegin }
+    end        { KEnd }
     read       { KRead }
     readln     {KReadln}
     write      { KWrite }
     writeln    {KWriteln}
     true       {KTrue}
     false      {KFalse}
+    if         {KIf}
+    then       {KThen}
+    else       {KElse}
+    while      {KWhile}
+    do         {KDo}
     and        {KAnd}
     or         {KOr}
     not        {KNot}
@@ -39,7 +46,9 @@ import Lexer
     ','        {Comma}
     ':'        {Colon}
 
---A precedência aumenta de cima para baixo.
+--preced e assoc dos operadores, declaraçao mais abaixo tem mais precedência
+%nonassoc then
+%nonassoc else
 %left or
 %left and
 %right not
@@ -78,6 +87,14 @@ Stmt
         { WriteLineStmt $3 }
     | writeln '(' ')'
         { WriteLineStmt [] }
+    | if Expr then Stmt %prec then
+        { IfStmt $2 [$4] Nothing }
+    | if Expr then Stmt else Stmt
+        { IfStmt $2 [$4] (Just [$6]) }
+    | while Expr do Stmt
+        { WhileStmt $2 [$4] }
+    | begin StmtList end
+        { BlockStmt $2 }
 
 IdentList
     : identifier

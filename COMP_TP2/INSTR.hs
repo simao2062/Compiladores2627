@@ -2,7 +2,7 @@ module INSTR where
 
 import Data.List (nub)
 import qualified AST
-import SymbolTable (SymbolTable, validateExpr)
+import SymbolTable (SymbolTable, validateExpr, validateStatements)
 
 type Temp = String
 
@@ -15,6 +15,9 @@ data Instr
     | ReadLine
     | WriteValue Atom
     | WriteNewline
+    | Label String
+    | Jump String
+    | JumpIfFalse Atom String
     deriving (Show, Eq)
 
 data Atom  --pode ser variável ou num
@@ -57,25 +60,108 @@ compileExprChecked symbols expression = do
     pure (compileExpr expression)
 
 compileStatements :: [AST.Stmt] -> Either String [Instr]
-compileStatements = fmap concat . mapM compileStatement
+compileStatements statements = fst <$> compileStatementsFrom 1 statements
+
+compileStatementsChecked :: SymbolTable -> [AST.Stmt] -> Either String [Instr]
+compileStatementsChecked symbols statements = do
+    validateStatements symbols statements
+    compileStatements statements
 
 --trata atribuições, reads e writes
 compileStatement :: AST.Stmt -> Either String [Instr]
-compileStatement statement =
+compileStatement statement = fst <$> compileStatementFrom 1 statement
+
+compileStatementsFrom :: Int -> [AST.Stmt] -> Either String ([Instr], Int)
+compileStatementsFrom nextLabel statements =
+    case statements of
+        [] -> Right ([], nextLabel)
+        statement : remaining -> do
+            (current, afterCurrent) <- compileStatementFrom nextLabel statement
+            (rest, afterRest) <- compileStatementsFrom afterCurrent remaining
+            pure (current ++ rest, afterRest)
+
+compileStatementFrom :: Int -> AST.Stmt -> Either String ([Instr], Int)
+compileStatementFrom nextLabel statement =
     case statement of
         AST.AssignStmt name expression ->
             let (instructions, resultTemp) = compileExpr expression
-            in Right (instructions ++ [StoreVar name (TempAtom resultTemp)])
+            in Right
+                ( instructions ++ [StoreVar name (TempAtom resultTemp)]
+                , nextLabel
+                )
         AST.ReadStmt names ->
-            Right (map ReadVar names)
+            Right (map ReadVar names, nextLabel)
         AST.ReadLineStmt ->
-            Right [ReadLine]
+            Right ([ReadLine], nextLabel)
         AST.WriteStmt arguments ->
-            compileWriteArgs arguments
+            (\instructions -> (instructions, nextLabel)) <$> compileWriteArgs arguments
         AST.WriteLineStmt arguments ->
-            (++ [WriteNewline]) <$> compileWriteArgs arguments
-        AST.IfStmt _ _ _ ->
-            Left "MIPS code generation for if statements is not implemented yet."
+            (\instructions ->
+                (instructions ++ [WriteNewline], nextLabel))
+                <$> compileWriteArgs arguments
+        AST.BlockStmt statements ->
+            compileStatementsFrom nextLabel statements
+        AST.IfStmt condition thenStatements elseStatements ->
+            compileIf nextLabel condition thenStatements elseStatements
+        AST.WhileStmt condition body ->
+            compileWhile nextLabel condition body
+
+compileIf
+    :: Int
+    -> AST.Expr
+    -> [AST.Stmt]
+    -> Maybe [AST.Stmt]
+    -> Either String ([Instr], Int)
+compileIf nextLabel condition thenStatements elseStatements =
+    let (conditionInstructions, conditionTemp) = compileExpr condition
+    in case elseStatements of
+        Nothing -> do
+            (thenInstructions, afterThen) <-
+                compileStatementsFrom (nextLabel + 1) thenStatements
+            let endLabel = makeLabel nextLabel "if_end"
+            pure
+                ( conditionInstructions
+                    ++ [JumpIfFalse (TempAtom conditionTemp) endLabel]
+                    ++ thenInstructions
+                    ++ [Label endLabel]
+                , afterThen
+                )
+        Just elseBody -> do
+            let elseLabel = makeLabel nextLabel "if_else"
+                endLabel = makeLabel (nextLabel + 1) "if_end"
+            (thenInstructions, afterThen) <-
+                compileStatementsFrom (nextLabel + 2) thenStatements
+            (elseInstructions, afterElse) <-
+                compileStatementsFrom afterThen elseBody
+            pure
+                ( conditionInstructions
+                    ++ [JumpIfFalse (TempAtom conditionTemp) elseLabel]
+                    ++ thenInstructions
+                    ++ [Jump endLabel, Label elseLabel]
+                    ++ elseInstructions
+                    ++ [Label endLabel]
+                , afterElse
+                )
+
+--gerador marca início do ciclo, avalia condição em cada iteração e salta para o fim quando é falsa
+compileWhile :: Int -> AST.Expr -> [AST.Stmt] -> Either String ([Instr], Int)
+compileWhile nextLabel condition body = do
+    let startLabel = makeLabel nextLabel "while_start"
+        endLabel = makeLabel (nextLabel + 1) "while_end"
+        (conditionInstructions, conditionTemp) = compileExpr condition
+    (bodyInstructions, afterBody) <-
+        compileStatementsFrom (nextLabel + 2) body
+    pure
+        ( [Label startLabel]
+            ++ conditionInstructions
+            ++ [JumpIfFalse (TempAtom conditionTemp) endLabel]
+            ++ bodyInstructions
+            ++ [Jump startLabel, Label endLabel]
+        , afterBody
+        )
+
+makeLabel :: Int -> String -> String
+makeLabel number category = "__" ++ category ++ "_" ++ show number
 
 --compila cada arg do write/writeln
 compileWriteArgs :: [AST.WriteArg] -> Either String [Instr]
@@ -181,6 +267,12 @@ renderInstr instruction =
             "write " ++ renderAtom atom
         WriteNewline ->
             "writeln"
+        Label name ->
+            name ++ ":"
+        Jump name ->
+            "goto " ++ name
+        JumpIfFalse atom name ->
+            "ifFalse " ++ renderAtom atom ++ " goto " ++ name
 
 --formata os Atoms para imprimir
 renderAtom :: Atom -> String
@@ -322,6 +414,13 @@ translateInstr tempOffsets index instruction =
                 , "    li $v0, 11"
                 , "    syscall"
                 ]
+        Label name ->
+            pure [name ++ ":"]
+        Jump name ->
+            pure ["    j " ++ name]
+        JumpIfFalse atom name -> do
+            load <- loadAtom tempOffsets "$t0" atom
+            pure (load ++ ["    beq $t0, $zero, " ++ name])
 
 --carrega num, bool, var ou temp para um reg
 loadAtom :: [(Temp, Int)] -> String -> Atom -> Either String [String]
@@ -363,6 +462,9 @@ instructionAtoms instruction =
         ReadVar _ -> []
         ReadLine -> []
         WriteNewline -> []
+        Label _ -> []
+        Jump _ -> []
+        JumpIfFalse atom _ -> [atom]
 
 instructionVariables :: Instr -> [Var]
 instructionVariables instruction =

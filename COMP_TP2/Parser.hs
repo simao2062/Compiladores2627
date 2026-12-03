@@ -22,18 +22,18 @@ data HappyAbsSyn t4 t5 t6 t7 t8 t9 t10
 	| HappyAbsSyn10 t10
 
 happyExpList :: Happy_Data_Array.Array Prelude.Int Prelude.Int
-happyExpList = Happy_Data_Array.listArray (0,183) ([64512,531,0,33987,0,49152,8094,0,0,0,0,0,0,0,0,0,0,19504,8,3072,531,0,0,0,0,16384,0,0,0,0,512,0,128,0,8192,0,0,8,0,512,0,33987,1,12480,33,8192,0,0,8,0,49920,132,32768,15,0,45056,2039,0,63968,1,33987,0,12480,33,12288,2124,0,4876,2,49920,132,49152,8496,0,19504,8,3072,531,0,33987,0,12480,33,12288,2124,0,4876,2,0,120,0,7680,0,32768,7,0,480,0,30720,0,0,30,0,0,0,0,0,0,96,0,6144,0,36864,2023,0,63968,1,0,0,0,0,0,0,8,60416,505,0,256,2,0,0,0,8208,0,1024,8,0,0,49152,8094,1,4096,32,0,0,0,0,49152,8496,0,16,0,0,0,0,0,0,128,0,0,0,0,0,0,0,0,4,0,0,16,0,0,0,0,0
+happyExpList = Happy_Data_Array.listArray (0,236) ([56320,2207,1,33152,8449,0,0,62424,3,0,0,0,0,0,0,0,0,0,0,0,24672,2112,0,3084,264,0,0,0,0,0,2048,0,0,0,0,0,16,10160,1,0,0,64,0,0,8,0,0,1,0,8192,0,12336,1056,0,1542,132,0,28672,4047,0,60480,505,768,49667,0,24672,2112,0,8,0,0,1,0,32768,0,2048,0,0,128,49344,4224,0,10160,1,0,32768,16317,0,32768,2023,3072,2060,1,33152,8449,0,12336,1056,0,1542,132,49152,32960,16,6144,4120,2,768,16899,0,24672,2112,0,3084,264,32768,385,33,12288,8240,4,1536,33798,0,0,3840,0,0,480,0,0,60,0,32768,7,0,61440,0,0,7680,0,0,0,0,0,0,0,0,12,0,32768,1,0,15488,63,0,59264,7,0,0,0,0,0,0,55296,1011,0,0,0,0,8192,64,0,0,0,0,128,1,0,8208,0,0,0,0,40640,287,0,2048,16,0,0,32768,2365,0,45056,295,0,0,0,0,0,2,0,0,0,32768,385,33,4096,0,0,0,0,0,0,0,0,16,0,0,0,0,0,0,0,0,0,2048,0,0,0,20320,2,0,0,0,16384,0,0,0,0,0,0
 	])
 
 {-# NOINLINE happyExpListPerState #-}
 happyExpListPerState st =
     token_strs_expected
-  where token_strs = ["error","%dummy","%start_parse","Input","StmtList","Stmt","IdentList","WriteArgs","WriteArg","Expr","number","identifier","read","readln","write","writeln","true","false","and","or","not","'+'","'-'","'*'","'/'","'('","')'","'>='","'<='","'<>'","'='","'<'","'>'","':='","';'","','","':'","%eof"]
-        bit_start = st Prelude.* 38
-        bit_end = (st Prelude.+ 1) Prelude.* 38
+  where token_strs = ["error","%dummy","%start_parse","Input","StmtList","Stmt","IdentList","WriteArgs","WriteArg","Expr","number","identifier","begin","end","read","readln","write","writeln","true","false","if","then","else","while","do","and","or","not","'+'","'-'","'*'","'/'","'('","')'","'>='","'<='","'<>'","'='","'<'","'>'","':='","';'","','","':'","%eof"]
+        bit_start = st Prelude.* 45
+        bit_end = (st Prelude.+ 1) Prelude.* 45
         read_bit = readArrayBit happyExpList
         bits = Prelude.map read_bit [bit_start..bit_end Prelude.- 1]
-        bits_indexed = Prelude.zip bits [0..37]
+        bits_indexed = Prelude.zip bits [0..44]
         token_strs_expected = Prelude.concatMap f bits_indexed
         f (Prelude.False, _) = []
         f (Prelude.True, nr) = [token_strs Prelude.!! nr]
@@ -41,13 +41,16 @@ happyExpListPerState st =
 action_0 (11) = happyShift action_3
 action_0 (12) = happyShift action_12
 action_0 (13) = happyShift action_13
-action_0 (14) = happyShift action_14
-action_0 (15) = happyShift action_15
-action_0 (16) = happyShift action_16
-action_0 (17) = happyShift action_5
-action_0 (18) = happyShift action_6
-action_0 (21) = happyShift action_7
-action_0 (26) = happyShift action_8
+action_0 (15) = happyShift action_14
+action_0 (16) = happyShift action_15
+action_0 (17) = happyShift action_16
+action_0 (18) = happyShift action_17
+action_0 (19) = happyShift action_5
+action_0 (20) = happyShift action_6
+action_0 (21) = happyShift action_18
+action_0 (24) = happyShift action_19
+action_0 (28) = happyShift action_7
+action_0 (33) = happyShift action_8
 action_0 (4) = happyGoto action_9
 action_0 (5) = happyGoto action_10
 action_0 (6) = happyGoto action_11
@@ -56,461 +59,570 @@ action_0 _ = happyFail (happyExpListPerState 0)
 
 action_1 (11) = happyShift action_3
 action_1 (12) = happyShift action_4
-action_1 (17) = happyShift action_5
-action_1 (18) = happyShift action_6
-action_1 (21) = happyShift action_7
-action_1 (26) = happyShift action_8
+action_1 (19) = happyShift action_5
+action_1 (20) = happyShift action_6
+action_1 (28) = happyShift action_7
+action_1 (33) = happyShift action_8
 action_1 (10) = happyGoto action_2
 action_1 _ = happyFail (happyExpListPerState 1)
 
-action_2 (19) = happyShift action_25
-action_2 (20) = happyShift action_26
-action_2 (22) = happyShift action_27
-action_2 (23) = happyShift action_28
-action_2 (24) = happyShift action_29
-action_2 (25) = happyShift action_30
-action_2 (28) = happyShift action_31
-action_2 (29) = happyShift action_32
-action_2 (30) = happyShift action_33
-action_2 (31) = happyShift action_34
-action_2 (32) = happyShift action_35
-action_2 (33) = happyShift action_36
+action_2 (26) = happyShift action_32
+action_2 (27) = happyShift action_33
+action_2 (29) = happyShift action_34
+action_2 (30) = happyShift action_35
+action_2 (31) = happyShift action_36
+action_2 (32) = happyShift action_37
+action_2 (35) = happyShift action_38
+action_2 (36) = happyShift action_39
+action_2 (37) = happyShift action_40
+action_2 (38) = happyShift action_41
+action_2 (39) = happyShift action_42
+action_2 (40) = happyShift action_43
 action_2 _ = happyReduce_1
 
-action_3 _ = happyReduce_25
+action_3 _ = happyReduce_29
 
-action_4 _ = happyReduce_24
+action_4 _ = happyReduce_28
 
-action_5 _ = happyReduce_26
+action_5 _ = happyReduce_30
 
-action_6 _ = happyReduce_27
+action_6 _ = happyReduce_31
 
 action_7 (11) = happyShift action_3
 action_7 (12) = happyShift action_4
-action_7 (17) = happyShift action_5
-action_7 (18) = happyShift action_6
-action_7 (21) = happyShift action_7
-action_7 (26) = happyShift action_8
-action_7 (10) = happyGoto action_24
+action_7 (19) = happyShift action_5
+action_7 (20) = happyShift action_6
+action_7 (28) = happyShift action_7
+action_7 (33) = happyShift action_8
+action_7 (10) = happyGoto action_31
 action_7 _ = happyFail (happyExpListPerState 7)
 
 action_8 (11) = happyShift action_3
 action_8 (12) = happyShift action_4
-action_8 (17) = happyShift action_5
-action_8 (18) = happyShift action_6
-action_8 (21) = happyShift action_7
-action_8 (26) = happyShift action_8
-action_8 (10) = happyGoto action_23
+action_8 (19) = happyShift action_5
+action_8 (20) = happyShift action_6
+action_8 (28) = happyShift action_7
+action_8 (33) = happyShift action_8
+action_8 (10) = happyGoto action_30
 action_8 _ = happyFail (happyExpListPerState 8)
 
-action_9 (38) = happyAccept
+action_9 (45) = happyAccept
 action_9 _ = happyFail (happyExpListPerState 9)
 
-action_10 (35) = happyShift action_22
+action_10 (42) = happyShift action_29
 action_10 _ = happyReduce_2
 
 action_11 _ = happyReduce_3
 
-action_12 (34) = happyShift action_21
-action_12 _ = happyReduce_24
+action_12 (41) = happyShift action_28
+action_12 _ = happyReduce_28
 
-action_13 (26) = happyShift action_20
+action_13 (12) = happyShift action_27
+action_13 (13) = happyShift action_13
+action_13 (15) = happyShift action_14
+action_13 (16) = happyShift action_15
+action_13 (17) = happyShift action_16
+action_13 (18) = happyShift action_17
+action_13 (21) = happyShift action_18
+action_13 (24) = happyShift action_19
+action_13 (5) = happyGoto action_26
+action_13 (6) = happyGoto action_11
 action_13 _ = happyFail (happyExpListPerState 13)
 
-action_14 (26) = happyShift action_19
-action_14 _ = happyReduce_9
+action_14 (33) = happyShift action_25
+action_14 _ = happyFail (happyExpListPerState 14)
 
-action_15 (26) = happyShift action_18
-action_15 _ = happyFail (happyExpListPerState 15)
+action_15 (33) = happyShift action_24
+action_15 _ = happyReduce_9
 
-action_16 (26) = happyShift action_17
+action_16 (33) = happyShift action_23
 action_16 _ = happyFail (happyExpListPerState 16)
 
-action_17 (11) = happyShift action_3
-action_17 (12) = happyShift action_4
-action_17 (17) = happyShift action_5
-action_17 (18) = happyShift action_6
-action_17 (21) = happyShift action_7
-action_17 (26) = happyShift action_8
-action_17 (27) = happyShift action_60
-action_17 (8) = happyGoto action_59
-action_17 (9) = happyGoto action_57
-action_17 (10) = happyGoto action_58
+action_17 (33) = happyShift action_22
 action_17 _ = happyFail (happyExpListPerState 17)
 
 action_18 (11) = happyShift action_3
 action_18 (12) = happyShift action_4
-action_18 (17) = happyShift action_5
-action_18 (18) = happyShift action_6
-action_18 (21) = happyShift action_7
-action_18 (26) = happyShift action_8
-action_18 (8) = happyGoto action_56
-action_18 (9) = happyGoto action_57
-action_18 (10) = happyGoto action_58
+action_18 (19) = happyShift action_5
+action_18 (20) = happyShift action_6
+action_18 (28) = happyShift action_7
+action_18 (33) = happyShift action_8
+action_18 (10) = happyGoto action_21
 action_18 _ = happyFail (happyExpListPerState 18)
 
-action_19 (12) = happyShift action_54
-action_19 (7) = happyGoto action_55
+action_19 (11) = happyShift action_3
+action_19 (12) = happyShift action_4
+action_19 (19) = happyShift action_5
+action_19 (20) = happyShift action_6
+action_19 (28) = happyShift action_7
+action_19 (33) = happyShift action_8
+action_19 (10) = happyGoto action_20
 action_19 _ = happyFail (happyExpListPerState 19)
 
-action_20 (12) = happyShift action_54
-action_20 (7) = happyGoto action_53
+action_20 (25) = happyShift action_69
+action_20 (26) = happyShift action_32
+action_20 (27) = happyShift action_33
+action_20 (29) = happyShift action_34
+action_20 (30) = happyShift action_35
+action_20 (31) = happyShift action_36
+action_20 (32) = happyShift action_37
+action_20 (35) = happyShift action_38
+action_20 (36) = happyShift action_39
+action_20 (37) = happyShift action_40
+action_20 (38) = happyShift action_41
+action_20 (39) = happyShift action_42
+action_20 (40) = happyShift action_43
 action_20 _ = happyFail (happyExpListPerState 20)
 
-action_21 (11) = happyShift action_3
-action_21 (12) = happyShift action_4
-action_21 (17) = happyShift action_5
-action_21 (18) = happyShift action_6
-action_21 (21) = happyShift action_7
-action_21 (26) = happyShift action_8
-action_21 (10) = happyGoto action_52
+action_21 (22) = happyShift action_68
+action_21 (26) = happyShift action_32
+action_21 (27) = happyShift action_33
+action_21 (29) = happyShift action_34
+action_21 (30) = happyShift action_35
+action_21 (31) = happyShift action_36
+action_21 (32) = happyShift action_37
+action_21 (35) = happyShift action_38
+action_21 (36) = happyShift action_39
+action_21 (37) = happyShift action_40
+action_21 (38) = happyShift action_41
+action_21 (39) = happyShift action_42
+action_21 (40) = happyShift action_43
 action_21 _ = happyFail (happyExpListPerState 21)
 
-action_22 (12) = happyShift action_51
-action_22 (13) = happyShift action_13
-action_22 (14) = happyShift action_14
-action_22 (15) = happyShift action_15
-action_22 (16) = happyShift action_16
-action_22 (6) = happyGoto action_50
-action_22 _ = happyReduce_5
+action_22 (11) = happyShift action_3
+action_22 (12) = happyShift action_4
+action_22 (19) = happyShift action_5
+action_22 (20) = happyShift action_6
+action_22 (28) = happyShift action_7
+action_22 (33) = happyShift action_8
+action_22 (34) = happyShift action_67
+action_22 (8) = happyGoto action_66
+action_22 (9) = happyGoto action_64
+action_22 (10) = happyGoto action_65
+action_22 _ = happyFail (happyExpListPerState 22)
 
-action_23 (19) = happyShift action_25
-action_23 (20) = happyShift action_26
-action_23 (22) = happyShift action_27
-action_23 (23) = happyShift action_28
-action_23 (24) = happyShift action_29
-action_23 (25) = happyShift action_30
-action_23 (27) = happyShift action_49
-action_23 (28) = happyShift action_31
-action_23 (29) = happyShift action_32
-action_23 (30) = happyShift action_33
-action_23 (31) = happyShift action_34
-action_23 (32) = happyShift action_35
-action_23 (33) = happyShift action_36
+action_23 (11) = happyShift action_3
+action_23 (12) = happyShift action_4
+action_23 (19) = happyShift action_5
+action_23 (20) = happyShift action_6
+action_23 (28) = happyShift action_7
+action_23 (33) = happyShift action_8
+action_23 (8) = happyGoto action_63
+action_23 (9) = happyGoto action_64
+action_23 (10) = happyGoto action_65
 action_23 _ = happyFail (happyExpListPerState 23)
 
-action_24 (22) = happyShift action_27
-action_24 (23) = happyShift action_28
-action_24 (24) = happyShift action_29
-action_24 (25) = happyShift action_30
-action_24 (28) = happyShift action_31
-action_24 (29) = happyShift action_32
-action_24 (30) = happyShift action_33
-action_24 (31) = happyShift action_34
-action_24 (32) = happyShift action_35
-action_24 (33) = happyShift action_36
-action_24 _ = happyReduce_28
+action_24 (12) = happyShift action_61
+action_24 (7) = happyGoto action_62
+action_24 _ = happyFail (happyExpListPerState 24)
 
-action_25 (11) = happyShift action_3
-action_25 (12) = happyShift action_4
-action_25 (17) = happyShift action_5
-action_25 (18) = happyShift action_6
-action_25 (21) = happyShift action_7
-action_25 (26) = happyShift action_8
-action_25 (10) = happyGoto action_48
+action_25 (12) = happyShift action_61
+action_25 (7) = happyGoto action_60
 action_25 _ = happyFail (happyExpListPerState 25)
 
-action_26 (11) = happyShift action_3
-action_26 (12) = happyShift action_4
-action_26 (17) = happyShift action_5
-action_26 (18) = happyShift action_6
-action_26 (21) = happyShift action_7
-action_26 (26) = happyShift action_8
-action_26 (10) = happyGoto action_47
+action_26 (14) = happyShift action_59
+action_26 (42) = happyShift action_29
 action_26 _ = happyFail (happyExpListPerState 26)
 
-action_27 (11) = happyShift action_3
-action_27 (12) = happyShift action_4
-action_27 (17) = happyShift action_5
-action_27 (18) = happyShift action_6
-action_27 (21) = happyShift action_7
-action_27 (26) = happyShift action_8
-action_27 (10) = happyGoto action_46
+action_27 (41) = happyShift action_28
 action_27 _ = happyFail (happyExpListPerState 27)
 
 action_28 (11) = happyShift action_3
 action_28 (12) = happyShift action_4
-action_28 (17) = happyShift action_5
-action_28 (18) = happyShift action_6
-action_28 (21) = happyShift action_7
-action_28 (26) = happyShift action_8
-action_28 (10) = happyGoto action_45
+action_28 (19) = happyShift action_5
+action_28 (20) = happyShift action_6
+action_28 (28) = happyShift action_7
+action_28 (33) = happyShift action_8
+action_28 (10) = happyGoto action_58
 action_28 _ = happyFail (happyExpListPerState 28)
 
-action_29 (11) = happyShift action_3
-action_29 (12) = happyShift action_4
-action_29 (17) = happyShift action_5
-action_29 (18) = happyShift action_6
-action_29 (21) = happyShift action_7
-action_29 (26) = happyShift action_8
-action_29 (10) = happyGoto action_44
-action_29 _ = happyFail (happyExpListPerState 29)
+action_29 (12) = happyShift action_27
+action_29 (13) = happyShift action_13
+action_29 (15) = happyShift action_14
+action_29 (16) = happyShift action_15
+action_29 (17) = happyShift action_16
+action_29 (18) = happyShift action_17
+action_29 (21) = happyShift action_18
+action_29 (24) = happyShift action_19
+action_29 (6) = happyGoto action_57
+action_29 _ = happyReduce_5
 
-action_30 (11) = happyShift action_3
-action_30 (12) = happyShift action_4
-action_30 (17) = happyShift action_5
-action_30 (18) = happyShift action_6
-action_30 (21) = happyShift action_7
-action_30 (26) = happyShift action_8
-action_30 (10) = happyGoto action_43
+action_30 (26) = happyShift action_32
+action_30 (27) = happyShift action_33
+action_30 (29) = happyShift action_34
+action_30 (30) = happyShift action_35
+action_30 (31) = happyShift action_36
+action_30 (32) = happyShift action_37
+action_30 (34) = happyShift action_56
+action_30 (35) = happyShift action_38
+action_30 (36) = happyShift action_39
+action_30 (37) = happyShift action_40
+action_30 (38) = happyShift action_41
+action_30 (39) = happyShift action_42
+action_30 (40) = happyShift action_43
 action_30 _ = happyFail (happyExpListPerState 30)
 
-action_31 (11) = happyShift action_3
-action_31 (12) = happyShift action_4
-action_31 (17) = happyShift action_5
-action_31 (18) = happyShift action_6
-action_31 (21) = happyShift action_7
-action_31 (26) = happyShift action_8
-action_31 (10) = happyGoto action_42
-action_31 _ = happyFail (happyExpListPerState 31)
+action_31 (29) = happyShift action_34
+action_31 (30) = happyShift action_35
+action_31 (31) = happyShift action_36
+action_31 (32) = happyShift action_37
+action_31 (35) = happyShift action_38
+action_31 (36) = happyShift action_39
+action_31 (37) = happyShift action_40
+action_31 (38) = happyShift action_41
+action_31 (39) = happyShift action_42
+action_31 (40) = happyShift action_43
+action_31 _ = happyReduce_32
 
 action_32 (11) = happyShift action_3
 action_32 (12) = happyShift action_4
-action_32 (17) = happyShift action_5
-action_32 (18) = happyShift action_6
-action_32 (21) = happyShift action_7
-action_32 (26) = happyShift action_8
-action_32 (10) = happyGoto action_41
+action_32 (19) = happyShift action_5
+action_32 (20) = happyShift action_6
+action_32 (28) = happyShift action_7
+action_32 (33) = happyShift action_8
+action_32 (10) = happyGoto action_55
 action_32 _ = happyFail (happyExpListPerState 32)
 
 action_33 (11) = happyShift action_3
 action_33 (12) = happyShift action_4
-action_33 (17) = happyShift action_5
-action_33 (18) = happyShift action_6
-action_33 (21) = happyShift action_7
-action_33 (26) = happyShift action_8
-action_33 (10) = happyGoto action_40
+action_33 (19) = happyShift action_5
+action_33 (20) = happyShift action_6
+action_33 (28) = happyShift action_7
+action_33 (33) = happyShift action_8
+action_33 (10) = happyGoto action_54
 action_33 _ = happyFail (happyExpListPerState 33)
 
 action_34 (11) = happyShift action_3
 action_34 (12) = happyShift action_4
-action_34 (17) = happyShift action_5
-action_34 (18) = happyShift action_6
-action_34 (21) = happyShift action_7
-action_34 (26) = happyShift action_8
-action_34 (10) = happyGoto action_39
+action_34 (19) = happyShift action_5
+action_34 (20) = happyShift action_6
+action_34 (28) = happyShift action_7
+action_34 (33) = happyShift action_8
+action_34 (10) = happyGoto action_53
 action_34 _ = happyFail (happyExpListPerState 34)
 
 action_35 (11) = happyShift action_3
 action_35 (12) = happyShift action_4
-action_35 (17) = happyShift action_5
-action_35 (18) = happyShift action_6
-action_35 (21) = happyShift action_7
-action_35 (26) = happyShift action_8
-action_35 (10) = happyGoto action_38
+action_35 (19) = happyShift action_5
+action_35 (20) = happyShift action_6
+action_35 (28) = happyShift action_7
+action_35 (33) = happyShift action_8
+action_35 (10) = happyGoto action_52
 action_35 _ = happyFail (happyExpListPerState 35)
 
 action_36 (11) = happyShift action_3
 action_36 (12) = happyShift action_4
-action_36 (17) = happyShift action_5
-action_36 (18) = happyShift action_6
-action_36 (21) = happyShift action_7
-action_36 (26) = happyShift action_8
-action_36 (10) = happyGoto action_37
+action_36 (19) = happyShift action_5
+action_36 (20) = happyShift action_6
+action_36 (28) = happyShift action_7
+action_36 (33) = happyShift action_8
+action_36 (10) = happyGoto action_51
 action_36 _ = happyFail (happyExpListPerState 36)
 
-action_37 (22) = happyShift action_27
-action_37 (23) = happyShift action_28
-action_37 (24) = happyShift action_29
-action_37 (25) = happyShift action_30
-action_37 (28) = happyFail []
-action_37 (29) = happyFail []
-action_37 (30) = happyFail []
-action_37 (31) = happyFail []
-action_37 (32) = happyFail []
-action_37 (33) = happyFail []
-action_37 _ = happyReduce_33
+action_37 (11) = happyShift action_3
+action_37 (12) = happyShift action_4
+action_37 (19) = happyShift action_5
+action_37 (20) = happyShift action_6
+action_37 (28) = happyShift action_7
+action_37 (33) = happyShift action_8
+action_37 (10) = happyGoto action_50
+action_37 _ = happyFail (happyExpListPerState 37)
 
-action_38 (22) = happyShift action_27
-action_38 (23) = happyShift action_28
-action_38 (24) = happyShift action_29
-action_38 (25) = happyShift action_30
-action_38 (28) = happyFail []
-action_38 (29) = happyFail []
-action_38 (30) = happyFail []
-action_38 (31) = happyFail []
-action_38 (32) = happyFail []
-action_38 (33) = happyFail []
-action_38 _ = happyReduce_31
+action_38 (11) = happyShift action_3
+action_38 (12) = happyShift action_4
+action_38 (19) = happyShift action_5
+action_38 (20) = happyShift action_6
+action_38 (28) = happyShift action_7
+action_38 (33) = happyShift action_8
+action_38 (10) = happyGoto action_49
+action_38 _ = happyFail (happyExpListPerState 38)
 
-action_39 (22) = happyShift action_27
-action_39 (23) = happyShift action_28
-action_39 (24) = happyShift action_29
-action_39 (25) = happyShift action_30
-action_39 (28) = happyFail []
-action_39 (29) = happyFail []
-action_39 (30) = happyFail []
-action_39 (31) = happyFail []
-action_39 (32) = happyFail []
-action_39 (33) = happyFail []
-action_39 _ = happyReduce_29
+action_39 (11) = happyShift action_3
+action_39 (12) = happyShift action_4
+action_39 (19) = happyShift action_5
+action_39 (20) = happyShift action_6
+action_39 (28) = happyShift action_7
+action_39 (33) = happyShift action_8
+action_39 (10) = happyGoto action_48
+action_39 _ = happyFail (happyExpListPerState 39)
 
-action_40 (22) = happyShift action_27
-action_40 (23) = happyShift action_28
-action_40 (24) = happyShift action_29
-action_40 (25) = happyShift action_30
-action_40 (28) = happyFail []
-action_40 (29) = happyFail []
-action_40 (30) = happyFail []
-action_40 (31) = happyFail []
-action_40 (32) = happyFail []
-action_40 (33) = happyFail []
-action_40 _ = happyReduce_30
+action_40 (11) = happyShift action_3
+action_40 (12) = happyShift action_4
+action_40 (19) = happyShift action_5
+action_40 (20) = happyShift action_6
+action_40 (28) = happyShift action_7
+action_40 (33) = happyShift action_8
+action_40 (10) = happyGoto action_47
+action_40 _ = happyFail (happyExpListPerState 40)
 
-action_41 (22) = happyShift action_27
-action_41 (23) = happyShift action_28
-action_41 (24) = happyShift action_29
-action_41 (25) = happyShift action_30
-action_41 (28) = happyFail []
-action_41 (29) = happyFail []
-action_41 (30) = happyFail []
-action_41 (31) = happyFail []
-action_41 (32) = happyFail []
-action_41 (33) = happyFail []
-action_41 _ = happyReduce_32
+action_41 (11) = happyShift action_3
+action_41 (12) = happyShift action_4
+action_41 (19) = happyShift action_5
+action_41 (20) = happyShift action_6
+action_41 (28) = happyShift action_7
+action_41 (33) = happyShift action_8
+action_41 (10) = happyGoto action_46
+action_41 _ = happyFail (happyExpListPerState 41)
 
-action_42 (22) = happyShift action_27
-action_42 (23) = happyShift action_28
-action_42 (24) = happyShift action_29
-action_42 (25) = happyShift action_30
-action_42 (28) = happyFail []
-action_42 (29) = happyFail []
-action_42 (30) = happyFail []
-action_42 (31) = happyFail []
-action_42 (32) = happyFail []
-action_42 (33) = happyFail []
-action_42 _ = happyReduce_34
+action_42 (11) = happyShift action_3
+action_42 (12) = happyShift action_4
+action_42 (19) = happyShift action_5
+action_42 (20) = happyShift action_6
+action_42 (28) = happyShift action_7
+action_42 (33) = happyShift action_8
+action_42 (10) = happyGoto action_45
+action_42 _ = happyFail (happyExpListPerState 42)
 
-action_43 _ = happyReduce_22
+action_43 (11) = happyShift action_3
+action_43 (12) = happyShift action_4
+action_43 (19) = happyShift action_5
+action_43 (20) = happyShift action_6
+action_43 (28) = happyShift action_7
+action_43 (33) = happyShift action_8
+action_43 (10) = happyGoto action_44
+action_43 _ = happyFail (happyExpListPerState 43)
 
-action_44 _ = happyReduce_21
+action_44 (29) = happyShift action_34
+action_44 (30) = happyShift action_35
+action_44 (31) = happyShift action_36
+action_44 (32) = happyShift action_37
+action_44 (35) = happyFail []
+action_44 (36) = happyFail []
+action_44 (37) = happyFail []
+action_44 (38) = happyFail []
+action_44 (39) = happyFail []
+action_44 (40) = happyFail []
+action_44 _ = happyReduce_37
 
-action_45 (24) = happyShift action_29
-action_45 (25) = happyShift action_30
-action_45 _ = happyReduce_20
+action_45 (29) = happyShift action_34
+action_45 (30) = happyShift action_35
+action_45 (31) = happyShift action_36
+action_45 (32) = happyShift action_37
+action_45 (35) = happyFail []
+action_45 (36) = happyFail []
+action_45 (37) = happyFail []
+action_45 (38) = happyFail []
+action_45 (39) = happyFail []
+action_45 (40) = happyFail []
+action_45 _ = happyReduce_35
 
-action_46 (24) = happyShift action_29
-action_46 (25) = happyShift action_30
-action_46 _ = happyReduce_19
+action_46 (29) = happyShift action_34
+action_46 (30) = happyShift action_35
+action_46 (31) = happyShift action_36
+action_46 (32) = happyShift action_37
+action_46 (35) = happyFail []
+action_46 (36) = happyFail []
+action_46 (37) = happyFail []
+action_46 (38) = happyFail []
+action_46 (39) = happyFail []
+action_46 (40) = happyFail []
+action_46 _ = happyReduce_33
 
-action_47 (19) = happyShift action_25
-action_47 (22) = happyShift action_27
-action_47 (23) = happyShift action_28
-action_47 (24) = happyShift action_29
-action_47 (25) = happyShift action_30
-action_47 (28) = happyShift action_31
-action_47 (29) = happyShift action_32
-action_47 (30) = happyShift action_33
-action_47 (31) = happyShift action_34
-action_47 (32) = happyShift action_35
-action_47 (33) = happyShift action_36
-action_47 _ = happyReduce_36
+action_47 (29) = happyShift action_34
+action_47 (30) = happyShift action_35
+action_47 (31) = happyShift action_36
+action_47 (32) = happyShift action_37
+action_47 (35) = happyFail []
+action_47 (36) = happyFail []
+action_47 (37) = happyFail []
+action_47 (38) = happyFail []
+action_47 (39) = happyFail []
+action_47 (40) = happyFail []
+action_47 _ = happyReduce_34
 
-action_48 (22) = happyShift action_27
-action_48 (23) = happyShift action_28
-action_48 (24) = happyShift action_29
-action_48 (25) = happyShift action_30
-action_48 (28) = happyShift action_31
-action_48 (29) = happyShift action_32
-action_48 (30) = happyShift action_33
-action_48 (31) = happyShift action_34
-action_48 (32) = happyShift action_35
-action_48 (33) = happyShift action_36
-action_48 _ = happyReduce_35
+action_48 (29) = happyShift action_34
+action_48 (30) = happyShift action_35
+action_48 (31) = happyShift action_36
+action_48 (32) = happyShift action_37
+action_48 (35) = happyFail []
+action_48 (36) = happyFail []
+action_48 (37) = happyFail []
+action_48 (38) = happyFail []
+action_48 (39) = happyFail []
+action_48 (40) = happyFail []
+action_48 _ = happyReduce_36
 
-action_49 _ = happyReduce_23
+action_49 (29) = happyShift action_34
+action_49 (30) = happyShift action_35
+action_49 (31) = happyShift action_36
+action_49 (32) = happyShift action_37
+action_49 (35) = happyFail []
+action_49 (36) = happyFail []
+action_49 (37) = happyFail []
+action_49 (38) = happyFail []
+action_49 (39) = happyFail []
+action_49 (40) = happyFail []
+action_49 _ = happyReduce_38
 
-action_50 _ = happyReduce_4
+action_50 _ = happyReduce_26
 
-action_51 (34) = happyShift action_21
-action_51 _ = happyFail (happyExpListPerState 51)
+action_51 _ = happyReduce_25
 
-action_52 (19) = happyShift action_25
-action_52 (20) = happyShift action_26
-action_52 (22) = happyShift action_27
-action_52 (23) = happyShift action_28
-action_52 (24) = happyShift action_29
-action_52 (25) = happyShift action_30
-action_52 (28) = happyShift action_31
-action_52 (29) = happyShift action_32
-action_52 (30) = happyShift action_33
-action_52 (31) = happyShift action_34
-action_52 (32) = happyShift action_35
-action_52 (33) = happyShift action_36
-action_52 _ = happyReduce_6
+action_52 (31) = happyShift action_36
+action_52 (32) = happyShift action_37
+action_52 _ = happyReduce_24
 
-action_53 (27) = happyShift action_67
-action_53 (36) = happyShift action_66
-action_53 _ = happyFail (happyExpListPerState 53)
+action_53 (31) = happyShift action_36
+action_53 (32) = happyShift action_37
+action_53 _ = happyReduce_23
 
-action_54 _ = happyReduce_13
+action_54 (26) = happyShift action_32
+action_54 (29) = happyShift action_34
+action_54 (30) = happyShift action_35
+action_54 (31) = happyShift action_36
+action_54 (32) = happyShift action_37
+action_54 (35) = happyShift action_38
+action_54 (36) = happyShift action_39
+action_54 (37) = happyShift action_40
+action_54 (38) = happyShift action_41
+action_54 (39) = happyShift action_42
+action_54 (40) = happyShift action_43
+action_54 _ = happyReduce_40
 
-action_55 (27) = happyShift action_65
-action_55 (36) = happyShift action_66
-action_55 _ = happyFail (happyExpListPerState 55)
+action_55 (29) = happyShift action_34
+action_55 (30) = happyShift action_35
+action_55 (31) = happyShift action_36
+action_55 (32) = happyShift action_37
+action_55 (35) = happyShift action_38
+action_55 (36) = happyShift action_39
+action_55 (37) = happyShift action_40
+action_55 (38) = happyShift action_41
+action_55 (39) = happyShift action_42
+action_55 (40) = happyShift action_43
+action_55 _ = happyReduce_39
 
-action_56 (27) = happyShift action_64
-action_56 (36) = happyShift action_62
-action_56 _ = happyFail (happyExpListPerState 56)
+action_56 _ = happyReduce_27
 
-action_57 _ = happyReduce_15
+action_57 _ = happyReduce_4
 
-action_58 (19) = happyShift action_25
-action_58 (20) = happyShift action_26
-action_58 (22) = happyShift action_27
-action_58 (23) = happyShift action_28
-action_58 (24) = happyShift action_29
-action_58 (25) = happyShift action_30
-action_58 (28) = happyShift action_31
-action_58 (29) = happyShift action_32
-action_58 (30) = happyShift action_33
-action_58 (31) = happyShift action_34
-action_58 (32) = happyShift action_35
-action_58 (33) = happyShift action_36
-action_58 (37) = happyShift action_63
-action_58 _ = happyReduce_17
+action_58 (26) = happyShift action_32
+action_58 (27) = happyShift action_33
+action_58 (29) = happyShift action_34
+action_58 (30) = happyShift action_35
+action_58 (31) = happyShift action_36
+action_58 (32) = happyShift action_37
+action_58 (35) = happyShift action_38
+action_58 (36) = happyShift action_39
+action_58 (37) = happyShift action_40
+action_58 (38) = happyShift action_41
+action_58 (39) = happyShift action_42
+action_58 (40) = happyShift action_43
+action_58 _ = happyReduce_6
 
-action_59 (27) = happyShift action_61
-action_59 (36) = happyShift action_62
-action_59 _ = happyFail (happyExpListPerState 59)
+action_59 _ = happyReduce_16
 
-action_60 _ = happyReduce_12
+action_60 (34) = happyShift action_78
+action_60 (43) = happyShift action_77
+action_60 _ = happyFail (happyExpListPerState 60)
 
-action_61 _ = happyReduce_11
+action_61 _ = happyReduce_17
 
-action_62 (11) = happyShift action_3
-action_62 (12) = happyShift action_4
-action_62 (17) = happyShift action_5
-action_62 (18) = happyShift action_6
-action_62 (21) = happyShift action_7
-action_62 (26) = happyShift action_8
-action_62 (9) = happyGoto action_70
-action_62 (10) = happyGoto action_58
+action_62 (34) = happyShift action_76
+action_62 (43) = happyShift action_77
 action_62 _ = happyFail (happyExpListPerState 62)
 
-action_63 (11) = happyShift action_69
+action_63 (34) = happyShift action_75
+action_63 (43) = happyShift action_73
 action_63 _ = happyFail (happyExpListPerState 63)
 
-action_64 _ = happyReduce_10
+action_64 _ = happyReduce_19
 
-action_65 _ = happyReduce_8
+action_65 (26) = happyShift action_32
+action_65 (27) = happyShift action_33
+action_65 (29) = happyShift action_34
+action_65 (30) = happyShift action_35
+action_65 (31) = happyShift action_36
+action_65 (32) = happyShift action_37
+action_65 (35) = happyShift action_38
+action_65 (36) = happyShift action_39
+action_65 (37) = happyShift action_40
+action_65 (38) = happyShift action_41
+action_65 (39) = happyShift action_42
+action_65 (40) = happyShift action_43
+action_65 (44) = happyShift action_74
+action_65 _ = happyReduce_21
 
-action_66 (12) = happyShift action_68
+action_66 (34) = happyShift action_72
+action_66 (43) = happyShift action_73
 action_66 _ = happyFail (happyExpListPerState 66)
 
-action_67 _ = happyReduce_7
+action_67 _ = happyReduce_12
 
-action_68 _ = happyReduce_14
+action_68 (12) = happyShift action_27
+action_68 (13) = happyShift action_13
+action_68 (15) = happyShift action_14
+action_68 (16) = happyShift action_15
+action_68 (17) = happyShift action_16
+action_68 (18) = happyShift action_17
+action_68 (21) = happyShift action_18
+action_68 (24) = happyShift action_19
+action_68 (6) = happyGoto action_71
+action_68 _ = happyFail (happyExpListPerState 68)
 
-action_69 (37) = happyShift action_71
+action_69 (12) = happyShift action_27
+action_69 (13) = happyShift action_13
+action_69 (15) = happyShift action_14
+action_69 (16) = happyShift action_15
+action_69 (17) = happyShift action_16
+action_69 (18) = happyShift action_17
+action_69 (21) = happyShift action_18
+action_69 (24) = happyShift action_19
+action_69 (6) = happyGoto action_70
 action_69 _ = happyFail (happyExpListPerState 69)
 
-action_70 _ = happyReduce_16
+action_70 _ = happyReduce_15
 
-action_71 (11) = happyShift action_72
-action_71 _ = happyFail (happyExpListPerState 71)
+action_71 (23) = happyShift action_82
+action_71 _ = happyReduce_13
 
-action_72 _ = happyReduce_18
+action_72 _ = happyReduce_11
+
+action_73 (11) = happyShift action_3
+action_73 (12) = happyShift action_4
+action_73 (19) = happyShift action_5
+action_73 (20) = happyShift action_6
+action_73 (28) = happyShift action_7
+action_73 (33) = happyShift action_8
+action_73 (9) = happyGoto action_81
+action_73 (10) = happyGoto action_65
+action_73 _ = happyFail (happyExpListPerState 73)
+
+action_74 (11) = happyShift action_80
+action_74 _ = happyFail (happyExpListPerState 74)
+
+action_75 _ = happyReduce_10
+
+action_76 _ = happyReduce_8
+
+action_77 (12) = happyShift action_79
+action_77 _ = happyFail (happyExpListPerState 77)
+
+action_78 _ = happyReduce_7
+
+action_79 _ = happyReduce_18
+
+action_80 (44) = happyShift action_84
+action_80 _ = happyFail (happyExpListPerState 80)
+
+action_81 _ = happyReduce_20
+
+action_82 (12) = happyShift action_27
+action_82 (13) = happyShift action_13
+action_82 (15) = happyShift action_14
+action_82 (16) = happyShift action_15
+action_82 (17) = happyShift action_16
+action_82 (18) = happyShift action_17
+action_82 (21) = happyShift action_18
+action_82 (24) = happyShift action_19
+action_82 (6) = happyGoto action_83
+action_82 _ = happyFail (happyExpListPerState 82)
+
+action_83 _ = happyReduce_14
+
+action_84 (11) = happyShift action_85
+action_84 _ = happyFail (happyExpListPerState 84)
+
+action_85 _ = happyReduce_22
 
 happyReduce_1 = happySpecReduce_1  4 happyReduction_1
 happyReduction_1 (HappyAbsSyn10  happy_var_1)
@@ -613,47 +725,88 @@ happyReduction_12 _
 		 (WriteLineStmt []
 	)
 
-happyReduce_13 = happySpecReduce_1  7 happyReduction_13
-happyReduction_13 (HappyTerminal (Identifier happy_var_1))
+happyReduce_13 = happyReduce 4 6 happyReduction_13
+happyReduction_13 ((HappyAbsSyn6  happy_var_4) `HappyStk`
+	_ `HappyStk`
+	(HappyAbsSyn10  happy_var_2) `HappyStk`
+	_ `HappyStk`
+	happyRest)
+	 = HappyAbsSyn6
+		 (IfStmt happy_var_2 [happy_var_4] Nothing
+	) `HappyStk` happyRest
+
+happyReduce_14 = happyReduce 6 6 happyReduction_14
+happyReduction_14 ((HappyAbsSyn6  happy_var_6) `HappyStk`
+	_ `HappyStk`
+	(HappyAbsSyn6  happy_var_4) `HappyStk`
+	_ `HappyStk`
+	(HappyAbsSyn10  happy_var_2) `HappyStk`
+	_ `HappyStk`
+	happyRest)
+	 = HappyAbsSyn6
+		 (IfStmt happy_var_2 [happy_var_4] (Just [happy_var_6])
+	) `HappyStk` happyRest
+
+happyReduce_15 = happyReduce 4 6 happyReduction_15
+happyReduction_15 ((HappyAbsSyn6  happy_var_4) `HappyStk`
+	_ `HappyStk`
+	(HappyAbsSyn10  happy_var_2) `HappyStk`
+	_ `HappyStk`
+	happyRest)
+	 = HappyAbsSyn6
+		 (WhileStmt happy_var_2 [happy_var_4]
+	) `HappyStk` happyRest
+
+happyReduce_16 = happySpecReduce_3  6 happyReduction_16
+happyReduction_16 _
+	(HappyAbsSyn5  happy_var_2)
+	_
+	 =  HappyAbsSyn6
+		 (BlockStmt happy_var_2
+	)
+happyReduction_16 _ _ _  = notHappyAtAll 
+
+happyReduce_17 = happySpecReduce_1  7 happyReduction_17
+happyReduction_17 (HappyTerminal (Identifier happy_var_1))
 	 =  HappyAbsSyn7
 		 ([happy_var_1]
 	)
-happyReduction_13 _  = notHappyAtAll 
+happyReduction_17 _  = notHappyAtAll 
 
-happyReduce_14 = happySpecReduce_3  7 happyReduction_14
-happyReduction_14 (HappyTerminal (Identifier happy_var_3))
+happyReduce_18 = happySpecReduce_3  7 happyReduction_18
+happyReduction_18 (HappyTerminal (Identifier happy_var_3))
 	_
 	(HappyAbsSyn7  happy_var_1)
 	 =  HappyAbsSyn7
 		 (happy_var_1 ++ [happy_var_3]
 	)
-happyReduction_14 _ _ _  = notHappyAtAll 
+happyReduction_18 _ _ _  = notHappyAtAll 
 
-happyReduce_15 = happySpecReduce_1  8 happyReduction_15
-happyReduction_15 (HappyAbsSyn9  happy_var_1)
+happyReduce_19 = happySpecReduce_1  8 happyReduction_19
+happyReduction_19 (HappyAbsSyn9  happy_var_1)
 	 =  HappyAbsSyn8
 		 ([happy_var_1]
 	)
-happyReduction_15 _  = notHappyAtAll 
+happyReduction_19 _  = notHappyAtAll 
 
-happyReduce_16 = happySpecReduce_3  8 happyReduction_16
-happyReduction_16 (HappyAbsSyn9  happy_var_3)
+happyReduce_20 = happySpecReduce_3  8 happyReduction_20
+happyReduction_20 (HappyAbsSyn9  happy_var_3)
 	_
 	(HappyAbsSyn8  happy_var_1)
 	 =  HappyAbsSyn8
 		 (happy_var_1 ++ [happy_var_3]
 	)
-happyReduction_16 _ _ _  = notHappyAtAll 
+happyReduction_20 _ _ _  = notHappyAtAll 
 
-happyReduce_17 = happySpecReduce_1  9 happyReduction_17
-happyReduction_17 (HappyAbsSyn10  happy_var_1)
+happyReduce_21 = happySpecReduce_1  9 happyReduction_21
+happyReduction_21 (HappyAbsSyn10  happy_var_1)
 	 =  HappyAbsSyn9
 		 (WriteExpr happy_var_1
 	)
-happyReduction_17 _  = notHappyAtAll 
+happyReduction_21 _  = notHappyAtAll 
 
-happyReduce_18 = happyReduce 5 9 happyReduction_18
-happyReduction_18 ((HappyTerminal (Number happy_var_5)) `HappyStk`
+happyReduce_22 = happyReduce 5 9 happyReduction_22
+happyReduction_22 ((HappyTerminal (Number happy_var_5)) `HappyStk`
 	_ `HappyStk`
 	(HappyTerminal (Number happy_var_3)) `HappyStk`
 	_ `HappyStk`
@@ -663,127 +816,91 @@ happyReduction_18 ((HappyTerminal (Number happy_var_5)) `HappyStk`
 		 (WriteFormat happy_var_1 happy_var_3 happy_var_5
 	) `HappyStk` happyRest
 
-happyReduce_19 = happySpecReduce_3  10 happyReduction_19
-happyReduction_19 (HappyAbsSyn10  happy_var_3)
+happyReduce_23 = happySpecReduce_3  10 happyReduction_23
+happyReduction_23 (HappyAbsSyn10  happy_var_3)
 	_
 	(HappyAbsSyn10  happy_var_1)
 	 =  HappyAbsSyn10
 		 (BinaryExpr Add happy_var_1 happy_var_3
 	)
-happyReduction_19 _ _ _  = notHappyAtAll 
+happyReduction_23 _ _ _  = notHappyAtAll 
 
-happyReduce_20 = happySpecReduce_3  10 happyReduction_20
-happyReduction_20 (HappyAbsSyn10  happy_var_3)
+happyReduce_24 = happySpecReduce_3  10 happyReduction_24
+happyReduction_24 (HappyAbsSyn10  happy_var_3)
 	_
 	(HappyAbsSyn10  happy_var_1)
 	 =  HappyAbsSyn10
 		 (BinaryExpr Subtract happy_var_1 happy_var_3
 	)
-happyReduction_20 _ _ _  = notHappyAtAll 
+happyReduction_24 _ _ _  = notHappyAtAll 
 
-happyReduce_21 = happySpecReduce_3  10 happyReduction_21
-happyReduction_21 (HappyAbsSyn10  happy_var_3)
+happyReduce_25 = happySpecReduce_3  10 happyReduction_25
+happyReduction_25 (HappyAbsSyn10  happy_var_3)
 	_
 	(HappyAbsSyn10  happy_var_1)
 	 =  HappyAbsSyn10
 		 (BinaryExpr Multiply happy_var_1 happy_var_3
 	)
-happyReduction_21 _ _ _  = notHappyAtAll 
+happyReduction_25 _ _ _  = notHappyAtAll 
 
-happyReduce_22 = happySpecReduce_3  10 happyReduction_22
-happyReduction_22 (HappyAbsSyn10  happy_var_3)
+happyReduce_26 = happySpecReduce_3  10 happyReduction_26
+happyReduction_26 (HappyAbsSyn10  happy_var_3)
 	_
 	(HappyAbsSyn10  happy_var_1)
 	 =  HappyAbsSyn10
 		 (BinaryExpr Divide happy_var_1 happy_var_3
 	)
-happyReduction_22 _ _ _  = notHappyAtAll 
+happyReduction_26 _ _ _  = notHappyAtAll 
 
-happyReduce_23 = happySpecReduce_3  10 happyReduction_23
-happyReduction_23 _
+happyReduce_27 = happySpecReduce_3  10 happyReduction_27
+happyReduction_27 _
 	(HappyAbsSyn10  happy_var_2)
 	_
 	 =  HappyAbsSyn10
 		 (happy_var_2
 	)
-happyReduction_23 _ _ _  = notHappyAtAll 
+happyReduction_27 _ _ _  = notHappyAtAll 
 
-happyReduce_24 = happySpecReduce_1  10 happyReduction_24
-happyReduction_24 (HappyTerminal (Identifier happy_var_1))
+happyReduce_28 = happySpecReduce_1  10 happyReduction_28
+happyReduction_28 (HappyTerminal (Identifier happy_var_1))
 	 =  HappyAbsSyn10
 		 (VariableExpr happy_var_1
 	)
-happyReduction_24 _  = notHappyAtAll 
+happyReduction_28 _  = notHappyAtAll 
 
-happyReduce_25 = happySpecReduce_1  10 happyReduction_25
-happyReduction_25 (HappyTerminal (Number happy_var_1))
+happyReduce_29 = happySpecReduce_1  10 happyReduction_29
+happyReduction_29 (HappyTerminal (Number happy_var_1))
 	 =  HappyAbsSyn10
 		 (NumberExpr happy_var_1
 	)
-happyReduction_25 _  = notHappyAtAll 
+happyReduction_29 _  = notHappyAtAll 
 
-happyReduce_26 = happySpecReduce_1  10 happyReduction_26
-happyReduction_26 _
+happyReduce_30 = happySpecReduce_1  10 happyReduction_30
+happyReduction_30 _
 	 =  HappyAbsSyn10
 		 (BooleanExpr True
 	)
 
-happyReduce_27 = happySpecReduce_1  10 happyReduction_27
-happyReduction_27 _
+happyReduce_31 = happySpecReduce_1  10 happyReduction_31
+happyReduction_31 _
 	 =  HappyAbsSyn10
 		 (BooleanExpr False
 	)
 
-happyReduce_28 = happySpecReduce_2  10 happyReduction_28
-happyReduction_28 (HappyAbsSyn10  happy_var_2)
+happyReduce_32 = happySpecReduce_2  10 happyReduction_32
+happyReduction_32 (HappyAbsSyn10  happy_var_2)
 	_
 	 =  HappyAbsSyn10
 		 (UnaryExpr Not happy_var_2
 	)
-happyReduction_28 _ _  = notHappyAtAll 
-
-happyReduce_29 = happySpecReduce_3  10 happyReduction_29
-happyReduction_29 (HappyAbsSyn10  happy_var_3)
-	_
-	(HappyAbsSyn10  happy_var_1)
-	 =  HappyAbsSyn10
-		 (BinaryExpr EqualTo happy_var_1 happy_var_3
-	)
-happyReduction_29 _ _ _  = notHappyAtAll 
-
-happyReduce_30 = happySpecReduce_3  10 happyReduction_30
-happyReduction_30 (HappyAbsSyn10  happy_var_3)
-	_
-	(HappyAbsSyn10  happy_var_1)
-	 =  HappyAbsSyn10
-		 (BinaryExpr NotEqualTo happy_var_1 happy_var_3
-	)
-happyReduction_30 _ _ _  = notHappyAtAll 
-
-happyReduce_31 = happySpecReduce_3  10 happyReduction_31
-happyReduction_31 (HappyAbsSyn10  happy_var_3)
-	_
-	(HappyAbsSyn10  happy_var_1)
-	 =  HappyAbsSyn10
-		 (BinaryExpr LessThan happy_var_1 happy_var_3
-	)
-happyReduction_31 _ _ _  = notHappyAtAll 
-
-happyReduce_32 = happySpecReduce_3  10 happyReduction_32
-happyReduction_32 (HappyAbsSyn10  happy_var_3)
-	_
-	(HappyAbsSyn10  happy_var_1)
-	 =  HappyAbsSyn10
-		 (BinaryExpr LessEqualTo happy_var_1 happy_var_3
-	)
-happyReduction_32 _ _ _  = notHappyAtAll 
+happyReduction_32 _ _  = notHappyAtAll 
 
 happyReduce_33 = happySpecReduce_3  10 happyReduction_33
 happyReduction_33 (HappyAbsSyn10  happy_var_3)
 	_
 	(HappyAbsSyn10  happy_var_1)
 	 =  HappyAbsSyn10
-		 (BinaryExpr GreaterThan happy_var_1 happy_var_3
+		 (BinaryExpr EqualTo happy_var_1 happy_var_3
 	)
 happyReduction_33 _ _ _  = notHappyAtAll 
 
@@ -792,7 +909,7 @@ happyReduction_34 (HappyAbsSyn10  happy_var_3)
 	_
 	(HappyAbsSyn10  happy_var_1)
 	 =  HappyAbsSyn10
-		 (BinaryExpr GreaterEqualTo happy_var_1 happy_var_3
+		 (BinaryExpr NotEqualTo happy_var_1 happy_var_3
 	)
 happyReduction_34 _ _ _  = notHappyAtAll 
 
@@ -801,7 +918,7 @@ happyReduction_35 (HappyAbsSyn10  happy_var_3)
 	_
 	(HappyAbsSyn10  happy_var_1)
 	 =  HappyAbsSyn10
-		 (BinaryExpr And happy_var_1 happy_var_3
+		 (BinaryExpr LessThan happy_var_1 happy_var_3
 	)
 happyReduction_35 _ _ _  = notHappyAtAll 
 
@@ -810,47 +927,90 @@ happyReduction_36 (HappyAbsSyn10  happy_var_3)
 	_
 	(HappyAbsSyn10  happy_var_1)
 	 =  HappyAbsSyn10
-		 (BinaryExpr Or happy_var_1 happy_var_3
+		 (BinaryExpr LessEqualTo happy_var_1 happy_var_3
 	)
 happyReduction_36 _ _ _  = notHappyAtAll 
 
+happyReduce_37 = happySpecReduce_3  10 happyReduction_37
+happyReduction_37 (HappyAbsSyn10  happy_var_3)
+	_
+	(HappyAbsSyn10  happy_var_1)
+	 =  HappyAbsSyn10
+		 (BinaryExpr GreaterThan happy_var_1 happy_var_3
+	)
+happyReduction_37 _ _ _  = notHappyAtAll 
+
+happyReduce_38 = happySpecReduce_3  10 happyReduction_38
+happyReduction_38 (HappyAbsSyn10  happy_var_3)
+	_
+	(HappyAbsSyn10  happy_var_1)
+	 =  HappyAbsSyn10
+		 (BinaryExpr GreaterEqualTo happy_var_1 happy_var_3
+	)
+happyReduction_38 _ _ _  = notHappyAtAll 
+
+happyReduce_39 = happySpecReduce_3  10 happyReduction_39
+happyReduction_39 (HappyAbsSyn10  happy_var_3)
+	_
+	(HappyAbsSyn10  happy_var_1)
+	 =  HappyAbsSyn10
+		 (BinaryExpr And happy_var_1 happy_var_3
+	)
+happyReduction_39 _ _ _  = notHappyAtAll 
+
+happyReduce_40 = happySpecReduce_3  10 happyReduction_40
+happyReduction_40 (HappyAbsSyn10  happy_var_3)
+	_
+	(HappyAbsSyn10  happy_var_1)
+	 =  HappyAbsSyn10
+		 (BinaryExpr Or happy_var_1 happy_var_3
+	)
+happyReduction_40 _ _ _  = notHappyAtAll 
+
 happyNewToken action sts stk [] =
-	action 38 38 notHappyAtAll (HappyState action) sts stk []
+	action 45 45 notHappyAtAll (HappyState action) sts stk []
 
 happyNewToken action sts stk (tk:tks) =
 	let cont i = action i i tk (HappyState action) sts stk tks in
 	case tk of {
 	Number happy_dollar_dollar -> cont 11;
 	Identifier happy_dollar_dollar -> cont 12;
-	KRead -> cont 13;
-	KReadln -> cont 14;
-	KWrite -> cont 15;
-	KWriteln -> cont 16;
-	KTrue -> cont 17;
-	KFalse -> cont 18;
-	KAnd -> cont 19;
-	KOr -> cont 20;
-	KNot -> cont 21;
-	Plus -> cont 22;
-	Minus -> cont 23;
-	Times -> cont 24;
-	Division -> cont 25;
-	LParen -> cont 26;
-	RParen -> cont 27;
-	GreaterEqual -> cont 28;
-	LessEqual -> cont 29;
-	NotEqual -> cont 30;
-	Equal -> cont 31;
-	Less -> cont 32;
-	Greater -> cont 33;
-	Assign -> cont 34;
-	Semicolon -> cont 35;
-	Comma -> cont 36;
-	Colon -> cont 37;
+	KBegin -> cont 13;
+	KEnd -> cont 14;
+	KRead -> cont 15;
+	KReadln -> cont 16;
+	KWrite -> cont 17;
+	KWriteln -> cont 18;
+	KTrue -> cont 19;
+	KFalse -> cont 20;
+	KIf -> cont 21;
+	KThen -> cont 22;
+	KElse -> cont 23;
+	KWhile -> cont 24;
+	KDo -> cont 25;
+	KAnd -> cont 26;
+	KOr -> cont 27;
+	KNot -> cont 28;
+	Plus -> cont 29;
+	Minus -> cont 30;
+	Times -> cont 31;
+	Division -> cont 32;
+	LParen -> cont 33;
+	RParen -> cont 34;
+	GreaterEqual -> cont 35;
+	LessEqual -> cont 36;
+	NotEqual -> cont 37;
+	Equal -> cont 38;
+	Less -> cont 39;
+	Greater -> cont 40;
+	Assign -> cont 41;
+	Semicolon -> cont 42;
+	Comma -> cont 43;
+	Colon -> cont 44;
 	_ -> happyError' ((tk:tks), [])
 	}
 
-happyError_ explist 38 tk tks = happyError' (tks, explist)
+happyError_ explist 45 tk tks = happyError' (tks, explist)
 happyError_ explist _ tk tks = happyError' ((tk:tks), explist)
 
 newtype HappyIdentity a = HappyIdentity a
