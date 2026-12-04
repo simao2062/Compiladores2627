@@ -2,6 +2,9 @@
 --ele constrói um valor usando os construtores de dados
 module AST where
 
+data PascalProgram = PascalProgram String [VarDecl] [Stmt]
+    deriving (Show, Eq)
+
 data VarDecl = VarDecl [String] PascalType
     deriving (Show, Eq)
 
@@ -9,6 +12,8 @@ data PascalType
     = IntegerType
     | RealType
     | BooleanType
+    | CharType
+    | StringType
     deriving (Show, Eq)
 
 data Stmt
@@ -25,6 +30,7 @@ data Stmt
 data Input
     = ExpressionInput Expr
     | StatementsInput [Stmt]
+    | ProgramInput PascalProgram
     deriving (Show, Eq)
 
 data WriteArg
