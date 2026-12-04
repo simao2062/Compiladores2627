@@ -30,6 +30,9 @@ Abrir output.s no MARS; o resultado esperado é 1.
 
 alex Lexer.x && happy Parser.y --ghc && ghc Main.hs Lexer.hs Parser.hs -o test && printf 'i := 0; while i < 3 do begin writeln(i); i := i + 1 end\n' | ./test
 
+alex Lexer.x && happy Parser.y --ghc && ghc Main.hs Lexer.hs Parser.hs -o test && ./test < ExampleWhile.txt
+
+
 Abrir output.s no MARS; o resultado esperado é 0, 1, 2 (um por linha).
 
 O programa mostra as instruções intermédias e grava o MIPS em output.s.
