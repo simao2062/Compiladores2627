@@ -18,12 +18,19 @@ data PascalType
 
 data Stmt
     = AssignStmt String Expr
-    | WriteStmt [WriteArg]
     | ReadStmt [String]
+    | WriteStmt [WriteArg]
     | ReadLineStmt
+    | WriteLineStmt [WriteArg]
+    | BlockStmt [Stmt]
     | IfStmt Expr [Stmt] (Maybe [Stmt])
     | WhileStmt Expr [Stmt]
-    | BlockStmt [Stmt]
+    deriving (Show, Eq)
+
+data Input
+    = ExpressionInput Expr
+    | StatementsInput [Stmt]
+    | ProgramInput PascalProgram
     deriving (Show, Eq)
 
 data WriteArg
@@ -33,10 +40,9 @@ data WriteArg
 
 data Expr
     = NumberExpr Double
-    | StringExpr String
-    | BooleanExpr Bool
     | VariableExpr String
     | BinaryExpr BinOp Expr Expr
+    | BooleanExpr Bool
     | UnaryExpr UnOp Expr
     deriving (Show, Eq)
 

@@ -1,102 +1,34 @@
-module ASTPrinter (prettyPrintAST) where
+module ASTPrinter (prettyPrintAST, prettyPrintInput) where
 
 import AST
 
-data Tree = Tree String [Tree]
+prettyPrintInput :: Input -> String
+prettyPrintInput input =
+    case input of
+        ExpressionInput expression -> prettyPrintAST expression
+        StatementsInput statements -> unlines (map show statements)
+        ProgramInput (PascalProgram name varDecls statements) ->
+            "Program: " ++ name ++ "\n" ++
+            "Variable Declarations:\n" ++ unlines (map show varDecls) ++
+            "Statements:\n" ++ unlines (map show statements)
 
-prettyPrintAST :: PascalProgram -> String
-prettyPrintAST = unlines . renderTree . programTree
-
---pega uma AST (de um determinado PascalProgram) e converte numa estrutura de árvore para dar print
-programTree :: PascalProgram -> Tree
-programTree (PascalProgram name declarations statements) =
-    Tree ("PascalProgram " ++ show name)
-        [ Tree "Declarations" (map declarationTree declarations)
-        , Tree "Statements" (map statementTree statements)
-        ]
-
---trata das declarações (VarDecl) para imprimir na árvore
-declarationTree :: VarDecl -> Tree
-declarationTree (VarDecl names valueType) =
-    Tree ("VarDecl (" ++ show valueType ++ ")")
-        (map (\name -> Tree name []) names)
-
---trata dos statements (Stmt) para imprimir na árvore
-statementTree :: Stmt -> Tree
-statementTree statement =
-    case statement of
-        AssignStmt name expression ->
-            Tree ("AssignStmt " ++ name) [expressionTree expression]
-        WriteStmt arguments ->
-            Tree "WriteStmt" (map writeArgTree arguments)
-        ReadStmt names ->
-            Tree "ReadStmt" (map (\name -> Tree name []) names)
-        ReadLineStmt ->
-            Tree "ReadLineStmt" []
-        IfStmt condition thenStatements elseStatements ->
-            Tree "IfStmt"
-                ( [Tree "Condition" [expressionTree condition],
-                   Tree "Then" (map statementTree thenStatements)]
-                  ++ maybe [] (\statements ->
-                        [Tree "Else" (map statementTree statements)])
-                      elseStatements
-                )
-        WhileStmt condition statements ->
-            Tree "WhileStmt"
-                ( [Tree "Condition" [expressionTree condition],
-                   Tree "Do" (map statementTree statements)])
-        BlockStmt statements ->
-            Tree "Block" (map statementTree statements)
-
---trata dos argumentos WriteArgs para imprimir na árvore
-writeArgTree :: WriteArg -> Tree
-writeArgTree argument =
-    case argument of
-        WriteExpr expression ->
-            Tree "WriteExpr" [expressionTree expression]
-        WriteFormat expression width precision ->
-            Tree ("WriteFormat (width " ++ show width
-                ++ ", precision " ++ show precision ++ ")")
-                [expressionTree expression]
-
---trata das expressões (Expr) para imprimir na árvore
-expressionTree :: Expr -> Tree
-expressionTree expression =
-    case expression of
-        NumberExpr value ->
-            Tree ("NumberExpr " ++ show value) []
-        StringExpr value ->
-            Tree ("StringExpr " ++ show value) []
-        BooleanExpr value ->
-            Tree ("BooleanExpr " ++ show value) []
-        VariableExpr name ->
-            Tree ("VariableExpr " ++ name) []
-        BinaryExpr operator left right ->
-            Tree ("BinaryExpr " ++ show operator)
-                [expressionTree left, expressionTree right]
-        UnaryExpr operator value ->
-            Tree ("UnaryExpr " ++ show operator) [expressionTree value]
-
-
---funções auxiliares para mostrar a árvore em uma lista de strings
-renderTree :: Tree -> [String]
-renderTree (Tree label children) =
-    label : renderChildren "" children
-
-renderChildren :: String -> [Tree] -> [String]
-renderChildren _ [] = []
-renderChildren prefix children =
-    concat
-        [ renderChild prefix (index == lastIndex) child
-        | (index, child) <- zip [0 ..] children
-        ]
+prettyPrintAST :: Expr -> String
+prettyPrintAST = unlines . render 0
   where
-    lastIndex = length children - 1
+    render depth expression =
+        case expression of
+            NumberExpr value ->
+                [indent depth ++ "NumberExpr " ++ show value]
+            BooleanExpr value ->
+                [indent depth ++ "BooleanExpr " ++ show value]
+            VariableExpr name ->
+                [indent depth ++ "VariableExpr " ++ name]
+            UnaryExpr operator operand ->
+                (indent depth ++ "UnaryExpr " ++ show operator)
+                    : render (depth + 1) operand
+            BinaryExpr operator left right ->
+                (indent depth ++ "BinaryExpr " ++ show operator)
+                    : render (depth + 1) left
+                    ++ render (depth + 1) right
 
-renderChild :: String -> Bool -> Tree -> [String]
-renderChild prefix isLast (Tree label children) =
-    --let connector = if isLast then "`-- " else "|-- "
-    let connector = "|-- "
-        childPrefix = prefix ++ if isLast then "    " else "|   "
-    in (prefix ++ connector ++ label)
-        : renderChildren childPrefix children
+    indent depth = replicate (depth * 2) ' '

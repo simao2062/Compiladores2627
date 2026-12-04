@@ -18,22 +18,22 @@ $white+    ; --ignorar carateres "brancos"(espaços, tabulaçoes e mud de linha)
 
 @number { \s -> Number (read s)} --reconhece nºs e converte para Double
 \{ [^\}]* \};                    --ignora os comentários {...}
-@string     { \s -> StringLiteral (drop 1 (take (length s - 1) s) ) }
-@identifier { identifierToken }  --envia todas as palavras que não são palavras reservadas para a função identifierToken
+--@string     { \s -> StringLiteral (drop 1 (take (length s - 1) s) ) }
+@identifier { identifierToken }
 
--- reconhece operadores aritméticos, parenteses, indentificadores e simbolos matemáticos
-":="    { \_ -> Assign }       -- \_ ignora o texto recebido, enquanto que \s recebe o txt reconhecido
-">="    { \_ -> GreaterEqual }
+-- reconhece operadores aritméticos, parenteses
+">="    { \_ -> GreaterEqual }  -- \_ ignora o texto recebido, enquanto que \s recebe o txt reconhecido
 "<="    { \_ -> LessEqual }
 "<>"    { \_ -> NotEqual }
 "="     { \_ -> Equal }
 "<"     { \_ -> Less }
 ">"     { \_ -> Greater }
-";"     { \_ -> Semicolon }
-":"     { \_ -> Colon }
-","     { \_ -> Comma }
-"."     { \_ -> Dot }
 
+":="   { \_ -> Assign }
+";"    { \_ -> Semicolon }
+","    { \_ -> Comma }
+"."     { \_ -> Dot }
+":"    { \_ -> Colon }
 "+"    {\_ -> Plus}
 "-"    {\_ -> Minus}
 "*"    {\_ -> Times}
@@ -42,33 +42,21 @@ $white+    ; --ignorar carateres "brancos"(espaços, tabulaçoes e mud de linha)
 ")"    {\_ -> RParen}
 
 {
-
--- tipo que representa tokens produzidos pelo Lexer
-data Token = Number Double --nº inteiro ou decimal
+data Token
+       = Number Double
         | Identifier String
-        | StringLiteral String
-        | Assign
-        | Semicolon
-        | Colon
-        | Comma
-        | Dot
-        | Equal
-        | NotEqual
-        | Less
-        | LessEqual
-        | Greater
-        | GreaterEqual
-        | KProgram         --palavras reservadas do Pascal(keywords)
+        | KProgram
         | KVar
         | KBegin
         | KEnd
         | KInteger
         | KReal
-        | KBoolean
         | KChar
         | KString
-        | KWriteln
+        | KRead
         | KReadln
+        | KWrite
+        | KWriteln
         | KTrue
         | KFalse
         | Plus
@@ -77,14 +65,26 @@ data Token = Number Double --nº inteiro ou decimal
         | Division
         | LParen
         | RParen
+        | KBoolean
+        | Equal
+        | NotEqual
+        | Less
+        | LessEqual
+        | Greater
+        | GreaterEqual
         | KIf
         | KThen
         | KElse
-        | KWhile
-        | KDo
         | KAnd
         | KOr
         | KNot
+        | KWhile
+        | KDo
+        | Assign
+        | Semicolon
+        | Comma
+        | Colon
+        | Dot
         deriving (Show, Eq)
 
 -- decide se a palavra é reservada ou um identificador
@@ -100,8 +100,10 @@ identifierToken s =
         "boolean" -> KBoolean
         "char"    -> KChar
         "string"  -> KString
-        "writeln" -> KWriteln
+        "read"    -> KRead
         "readln"  -> KReadln
+        "write"   -> KWrite
+        "writeln" -> KWriteln
         "true"    -> KTrue
         "false"   -> KFalse
         "if"      -> KIf

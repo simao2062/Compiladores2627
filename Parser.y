@@ -1,31 +1,30 @@
 {
--- Analisador sintático, recebe uma lista de tokens do Lexer e substitui a gramatica das expressões por construtores AST, respeitando as regras de estrutura de Pascal
 module Parser where
-import Lexer 
+
 import AST
-import Prelude
+import Lexer
 }
 
-%name parse --recebe uma lista de tokens, devolve o res do cálculo
-%tokentype { Token } --tipo de tokens recebidos do Lexer
-%error { parseError } --função chamada qnd a express contém erro sintatico
+%name parse Input
+%tokentype { Token }
+%error { parseError }
 
-%token --tokens reconhecidos pelo parser
-    num        {Number $$} --$$ representa valor contido no token
-    identifier {Identifier $$}
-    stringlit  {StringLiteral $$}
-
+%token
     program    {KProgram}
     var        {KVar}
-    begin      {KBegin}
-    end        {KEnd}
+    begin      { KBegin }
+    end        { KEnd }
+    number     { Number $$ }
+    identifier { Identifier $$ }
     integer    {KInteger}
     real       {KReal}
     boolean    {KBoolean}
     char       {KChar}
     string     {KString}
-    writeln    {KWriteln}
+    read       { KRead }
     readln     {KReadln}
+    write      { KWrite }
+    writeln    {KWriteln}
     true       {KTrue}
     false      {KFalse}
     if         {KIf}
@@ -37,37 +36,36 @@ import Prelude
     or         {KOr}
     not        {KNot}
 
-    '+'        {Plus}
-    '-'        {Minus}
-    '*'        {Times}
-    '/'        {Division}     --não é divide pq divide é um construtor de dados do AST, não um token
-    '('        {LParen}
-    ')'        {RParen}
-    ':='       {Assign}
+    '+'        { Plus }
+    '-'        { Minus }
+    '*'        { Times }
+    '/'        { Division }
+    '('        { LParen }
+    ')'        { RParen }
     '>='       {GreaterEqual}
     '<='       {LessEqual}
     '<>'       {NotEqual}
     '='        {Equal}
     '<'        {Less}
     '>'        {Greater}
+    ':='       {Assign}
     ';'        {Semicolon}
-    ':'        {Colon}
     ','        {Comma}
+    ':'        {Colon}
     '.'        {Dot}
-
 
 --preced e assoc dos operadores, declaraçao mais abaixo tem mais precedência
 %nonassoc then
 %nonassoc else
 %left or
 %left and
-%right not     --o valor do not fica à direita do operador, assoc nao importa
-%nonassoc '=' '<>' '<' '<=' '>' '>='--preced de comparacoes menor do que preced de soma e mult, associatividade nao importa
-%left '+' '-' --left diz que sao associativos à esq
-%left '*' '/' --estes tẽm preced superior
+%right not
+%nonassoc '=' '<>' '<' '<=' '>' '>='
+%left '+' '-'
+%left '*' '/'
+
 %%
 
---lê o nome do programa, as variáveis declaradas e a lista de statements, devolve uma estrutura de dados que representa o programa
 Program
     : program identifier ';' var VarDecls begin StmtList end '.'
         { PascalProgram $2 $5 $7 }
@@ -84,13 +82,6 @@ VarDecl
     : IdentList ':' Type ';'
         { VarDecl $1 $3 }
 
---separ as variáveis declaradas por vírgula, devolve uma lista de strings
-IdentList
-    : identifier
-        { [$1] }
-    | IdentList ',' identifier
-        { $1 ++ [$3] }
-
 --cria os types para as variáveis declaradas
 Type
     : integer  { IntegerType }
@@ -99,7 +90,14 @@ Type
     | char     { CharType }
     | string   { StringType }
 
---lê a lista de statements(depois do begin, separados por ;)
+Input
+    : Expr
+        { ExpressionInput $1 }
+    | Program
+        { ProgramInput $1 }
+    | StmtList
+        { StatementsInput $1 }
+
 StmtList
     : Stmt
         { [$1] }
@@ -108,16 +106,21 @@ StmtList
     | StmtList ';'
         { $1 }
 
---lê cada statement(faz assigns, writeln, readln)
 Stmt
     : identifier ':=' Expr
         { AssignStmt $1 $3 }
-    | writeln '(' WriteArgs ')'
-        { WriteStmt $3 }
-    | readln
-        { ReadLineStmt }
+    | read '(' IdentList ')'
+        { ReadStmt $3 }
     | readln '(' IdentList ')'
         { ReadStmt $3 }
+    | readln
+        { ReadLineStmt }
+    | write '(' WriteArgs ')'
+        { WriteStmt $3 }
+    | writeln '(' WriteArgs ')'
+        { WriteLineStmt $3 }
+    | writeln '(' ')'
+        { WriteLineStmt [] }
     | if Expr then Stmt %prec then
         { IfStmt $2 [$4] Nothing }
     | if Expr then Stmt else Stmt
@@ -127,30 +130,45 @@ Stmt
     | begin StmtList end
         { BlockStmt $2 }
 
---lida com os argumentos do writeln(separados por vírgula), devolve uma lista de WriteArg
+IdentList
+    : identifier
+        { [$1] }
+    | IdentList ',' identifier
+        { $1 ++ [$3] }
+
 WriteArgs
     : WriteArg
         { [$1] }
     | WriteArgs ',' WriteArg
         { $1 ++ [$3] }
 
---cada argumento do writeln pode ser expressao ou expressao com formato(percentage:0:1), devolve WriteArg
 WriteArg
     : Expr
         { WriteExpr $1 }
-    | Expr ':' num ':' num
+    | Expr ':' number ':' number
         { WriteFormat $1 $3 $5 }
 
---gramatica das express aritmeticas e booleanas, devolve estrutura de dados que representa a expressao
-Expr    
-    : Expr '+' Expr
+Expr
+    : Expr '+' Expr 
         { BinaryExpr Add $1 $3 }
-    | Expr '-' Expr
+    | Expr '-' Expr 
         { BinaryExpr Subtract $1 $3 }
-    | Expr '*' Expr
+    | Expr '*' Expr 
         { BinaryExpr Multiply $1 $3 }
-    | Expr '/' Expr
+    | Expr '/' Expr 
         { BinaryExpr Divide $1 $3 }
+    | '(' Expr ')'  
+        { $2 }
+    | identifier    
+        { VariableExpr $1 }
+    | number        
+        { NumberExpr $1 }
+    | true
+        { BooleanExpr True }
+    | false
+        { BooleanExpr False }
+    | not Expr
+        { UnaryExpr Not $2 }
     | Expr '=' Expr
         { BinaryExpr EqualTo $1 $3 }
     | Expr '<>' Expr
@@ -167,23 +185,8 @@ Expr
         { BinaryExpr And $1 $3 }
     | Expr or Expr
         { BinaryExpr Or $1 $3 }
-    | not Expr
-        { UnaryExpr Not $2 }
-    | '(' Expr ')'
-        { $2 }
-    | num
-        { NumberExpr $1 }
-    | stringlit
-        { StringExpr $1 }
-    | identifier
-        { VariableExpr $1 }
-    | true
-        { BooleanExpr True }
-    | false
-        { BooleanExpr False }
 
-
-{ --func para erros sintaticos, chamada qnd seq de tokens nao corresponde a nenhuma express valida da gramatica
+{
 parseError :: [Token] -> a
-parseError toks = error "parse error"  
+parseError _ = error "parse error"
 }
