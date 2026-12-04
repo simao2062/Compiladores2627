@@ -1,5 +1,7 @@
 *.hi
 *.o
 teste
+test
 Lexer.hs
 Parser.hs
+*.s
