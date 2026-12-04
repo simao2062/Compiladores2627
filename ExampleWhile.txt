@@ -1,5 +1,8 @@
 program ExampleWhile;
 
+var
+  percentage, score, maxScore: integer;
+
 begin
   { Setup values (input) }
   percentage := 80;

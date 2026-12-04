@@ -15,6 +15,7 @@ import Lexer
     begin      { KBegin }
     end        { KEnd }
     number     { Number $$ }
+    stringLiteral { StringLiteral $$ }
     identifier { Identifier $$ }
     integer    {KInteger}
     real       {KReal}
@@ -145,6 +146,8 @@ WriteArgs
 WriteArg
     : Expr
         { WriteExpr $1 }
+    | stringLiteral
+        { WriteString $1 }
     | Expr ':' number ':' number
         { WriteFormat $1 $3 $5 }
 

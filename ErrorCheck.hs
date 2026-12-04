@@ -35,6 +35,8 @@ checkWriteArg declared argument =
     case argument of
         WriteExpr expression ->
             checkExpr declared expression
+        WriteString _ ->
+            []
         WriteFormat expression _ _ ->
             checkExpr declared expression
 

@@ -14,6 +14,7 @@ data Instr
     | ReadVar Var
     | ReadLine
     | WriteValue Atom
+    | WriteString String
     | WriteNewline
     | Label String
     | Jump String
@@ -173,6 +174,8 @@ compileWriteArg argument =
         AST.WriteExpr expression ->
             let (instructions, resultTemp) = compileExpr expression
             in Right (instructions ++ [WriteValue (TempAtom resultTemp)])
+        AST.WriteString value ->
+            Right [WriteString value]
         AST.WriteFormat _ _ _ ->
             Left "Formatted write arguments are not supported by the integer MIPS backend."
 
@@ -265,6 +268,8 @@ renderInstr instruction =
             "readline"
         WriteValue atom ->
             "write " ++ renderAtom atom
+        WriteString value ->
+            "write " ++ show value
         WriteNewline ->
             "writeln"
         Label name ->
@@ -311,22 +316,33 @@ renderInstrUnOp operator =
 
 --escreve assembly num ficheiro
 printMIPS :: FilePath -> [Instr] -> IO ()
-printMIPS filePath instructions =
-    case generateMIPS instructions of
+printMIPS = printMIPSWithVariables []
+
+printMIPSWithVariables :: [Var] -> FilePath -> [Instr] -> IO ()
+printMIPSWithVariables variables filePath instructions =
+    case generateMIPSWithVariables variables instructions of
         Left message -> ioError (userError message)
         Right source -> writeFile filePath source
 
 --constrói texto MIPS completo(dados, temp e cód de saída)
 generateMIPS :: [Instr] -> Either String String
-generateMIPS instructions = do
+generateMIPS = generateMIPSWithVariables []
+
+generateMIPSWithVariables :: [Var] -> [Instr] -> Either String String
+generateMIPSWithVariables declaredVariables instructions = do
     translated <- mapM
         (\(index, instruction) -> translateInstr tempOffsets index instruction)
         (zip [0 ..] instructions)
-    let variables = nub (concatMap instructionVariables instructions)
+    let variables = nub (declaredVariables ++ concatMap instructionVariables instructions)
+        stringConstants =
+            [ stringLabel index ++ ": .asciiz \"" ++ escapeMipsString value ++ "\""
+            | (index, WriteString value) <- zip [0 ..] instructions
+            ]
         frameSize = alignToEight (8 + 4 * length destinations)
         dataSection =
             [".data", ".align 2"]
                 ++ map (++ ": .space 4") variables
+                ++ stringConstants
         textSection =
             [ ""
             , ".text"
@@ -408,6 +424,12 @@ translateInstr tempOffsets index instruction =
                        , "    syscall"
                        ]
                 )
+        WriteString _ ->
+            pure
+                [ "    la $a0, " ++ stringLabel index
+                , "    li $v0, 4"
+                , "    syscall"
+                ]
         WriteNewline ->
             pure
                 [ "    li $a0, 10"
@@ -459,6 +481,7 @@ instructionAtoms instruction =
         AssignUnOp _ _ operand -> [operand]
         StoreVar _ atom -> [atom]
         WriteValue atom -> [atom]
+        WriteString _ -> []
         ReadVar _ -> []
         ReadLine -> []
         WriteNewline -> []
@@ -473,6 +496,19 @@ instructionVariables instruction =
             StoreVar name _ -> [name]
             ReadVar name -> [name]
             _ -> []
+
+stringLabel :: Int -> String
+stringLabel index = "__string_" ++ show index
+
+escapeMipsString :: String -> String
+escapeMipsString = concatMap escape
+  where
+    escape '\\' = "\\\\"
+    escape '"' = "\\\""
+    escape '\n' = "\\n"
+    escape '\r' = "\\r"
+    escape '\t' = "\\t"
+    escape character = [character]
 
 --escolhe instr MIPS
 mipsOperator :: InstrBinOp -> String

@@ -35,6 +35,7 @@ data Input
 
 data WriteArg
     = WriteExpr Expr
+    | WriteString String
     | WriteFormat Expr Double Double
     deriving (Show, Eq)
 

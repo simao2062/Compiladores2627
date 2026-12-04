@@ -18,7 +18,7 @@ $white+    ; --ignorar carateres "brancos"(espaços, tabulaçoes e mud de linha)
 
 @number { \s -> Number (read s)} --reconhece nºs e converte para Double
 \{ [^\}]* \};                    --ignora os comentários {...}
---@string     { \s -> StringLiteral (drop 1 (take (length s - 1) s) ) }
+@string { \s -> StringLiteral (init (tail s)) }
 @identifier { identifierToken }
 
 -- reconhece operadores aritméticos, parenteses
@@ -44,6 +44,7 @@ $white+    ; --ignorar carateres "brancos"(espaços, tabulaçoes e mud de linha)
 {
 data Token
        = Number Double
+        | StringLiteral String
         | Identifier String
         | KProgram
         | KVar

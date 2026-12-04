@@ -38,6 +38,10 @@ Abrir output.s no MARS; o resultado esperado é 0, 1, 2 (um por linha).
 O programa mostra as instruções intermédias e grava o MIPS em output.s.
 No MARS, syscall 5 lê inteiros e syscall 1 imprime inteiros/booleanos (false=0,
 true=1). write não acrescenta quebra de linha; writeln acrescenta.
+Programas têm de incluir uma secção `var` com pelo menos uma declaração; os
+nomes declarados são reservados na secção `.data` do MIPS, sem validação de
+declarações ou tipos pela SymbolTable.
+`write` e `writeln` também aceitam literais de texto, impressos com syscall 4.
 readln sem argumentos descarta os caracteres até ao fim da linha.
 Argumentos formatados (expr:largura:precisão) e números reais ainda não são
 suportados pelo backend MIPS atual.
