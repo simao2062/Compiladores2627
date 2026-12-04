@@ -10,10 +10,17 @@ import Lexer
 %error { parseError }
 
 %token
-    number     { Number $$ }
-    identifier { Identifier $$ }
+    program    {KProgram}
+    var        {KVar}
     begin      { KBegin }
     end        { KEnd }
+    number     { Number $$ }
+    identifier { Identifier $$ }
+    integer    {KInteger}
+    real       {KReal}
+    boolean    {KBoolean}
+    char       {KChar}
+    string     {KString}
     read       { KRead }
     readln     {KReadln}
     write      { KWrite }
@@ -45,6 +52,7 @@ import Lexer
     ';'        {Semicolon}
     ','        {Comma}
     ':'        {Colon}
+    '.'        {Dot}
 
 --preced e assoc dos operadores, declaraçao mais abaixo tem mais precedência
 %nonassoc then
@@ -58,9 +66,35 @@ import Lexer
 
 %%
 
+Program
+    : program identifier ';' var VarDecls begin StmtList end '.'
+        { PascalProgram $2 $5 $7 }
+
+--lê as variáveis declaradas (uma só ou um conjunto delas), devolve uma lista
+VarDecls
+    : VarDecl
+        { [$1] }
+    | VarDecls VarDecl
+        { $1 ++ [$2] }
+
+--vê o grupo das variáveis declaradas e vê o type de cada uma
+VarDecl
+    : IdentList ':' Type ';'
+        { VarDecl $1 $3 }
+
+--cria os types para as variáveis declaradas
+Type
+    : integer  { IntegerType }
+    | real     { RealType }
+    | boolean  { BooleanType }
+    | char     { CharType }
+    | string   { StringType }
+
 Input
     : Expr
         { ExpressionInput $1 }
+    | Program
+        { ProgramInput $1 }
     | StmtList
         { StatementsInput $1 }
 

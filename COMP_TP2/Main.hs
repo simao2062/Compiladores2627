@@ -1,6 +1,6 @@
 module Main where
 
-import AST (Input(..))
+import AST (Input(..), PascalProgram(..))
 import ASTPrinter (prettyPrintInput)
 import INSTR (compileExpr, compileStatements, printMIPS, renderInstr)
 import Lexer (alexScanTokens)
@@ -18,6 +18,10 @@ main = do
                 let (generated, result) = compileExpr expression
                 in pure (generated, Just result)
             StatementsInput statements ->
+                case compileStatements statements of
+                    Left message -> ioError (userError message)
+                    Right generated -> pure (generated, Nothing)
+            ProgramInput (PascalProgram _ _ statements) ->
                 case compileStatements statements of
                     Left message -> ioError (userError message)
                     Right generated -> pure (generated, Nothing)

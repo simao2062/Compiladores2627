@@ -7,6 +7,10 @@ prettyPrintInput input =
     case input of
         ExpressionInput expression -> prettyPrintAST expression
         StatementsInput statements -> unlines (map show statements)
+        ProgramInput (PascalProgram name varDecls statements) ->
+            "Program: " ++ name ++ "\n" ++
+            "Variable Declarations:\n" ++ unlines (map show varDecls) ++
+            "Statements:\n" ++ unlines (map show statements)
 
 prettyPrintAST :: Expr -> String
 prettyPrintAST = unlines . render 0

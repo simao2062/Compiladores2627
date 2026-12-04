@@ -32,6 +32,7 @@ $white+    ; --ignorar carateres "brancos"(espaços, tabulaçoes e mud de linha)
 ":="   { \_ -> Assign }
 ";"    { \_ -> Semicolon }
 ","    { \_ -> Comma }
+"."     { \_ -> Dot }
 ":"    { \_ -> Colon }
 "+"    {\_ -> Plus}
 "-"    {\_ -> Minus}
@@ -83,6 +84,7 @@ data Token
         | Semicolon
         | Comma
         | Colon
+        | Dot
         deriving (Show, Eq)
 
 -- decide se a palavra é reservada ou um identificador
