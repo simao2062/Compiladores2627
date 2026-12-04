@@ -1,3 +1,6 @@
+# Elimar ficheiros desnessários
+rm *.hi *.o Lexer.hs Parser.hs test
+
 # exemplo:
 
 t2 := t1 + 3 === AssignBinOp "t2" (VarAtom "t1") PLUS (Number 3.0)
