@@ -48,6 +48,22 @@ data InstrBinOp
 data InstrUnOp = NOT
     deriving (Show, Eq)
 
+data RegState = RegState
+    { tempRegisters :: [(Temp, String)]
+    , freeRegisters :: [String]
+    } deriving (Show, Eq)
+
+initialRegState :: RegState
+initialRegState = RegState
+    { tempRegisters = []
+    , freeRegisters =
+        [ "$t0", "$t1", "$t2", "$t3", "$t4"
+        , "$t5", "$t6", "$t7", "$t8", "$t9"
+        , "$s0", "$s1", "$s2", "$s3"
+        , "$s4", "$s5", "$s6", "$s7"
+        ]
+    }
+
 --inicia num e devolve instr e o temp final que guarda o res
 compileExpr :: AST.Expr -> ([Instr], Temp)
 compileExpr expression =
@@ -348,7 +364,7 @@ renderInstrUnOp operator =
         NOT -> "not"
 
 
---------------------- CRIAÇAO DO CODIGO EM MIPS (não otimizado, s. aloc. registos) ---------------------
+--------------------- CRIAÇAO DO CODIGO EM MIPS (não otimizado) ---------------------
 
 
 --escreve assembly num ficheiro
@@ -364,6 +380,9 @@ printMIPSWithVariables variables filePath instructions =
 --constrói texto MIPS completo(dados, temp e cód de saída)
 generateMIPS :: [Instr] -> Either String String
 generateMIPS = generateMIPSWithVariables []
+
+
+
 
 generateMIPSWithVariables :: [Var] -> [Instr] -> Either String String
 generateMIPSWithVariables declaredVariables instructions = do
@@ -401,9 +420,11 @@ generateMIPSWithVariables declaredVariables instructions = do
     pure (unlines (dataSection ++ textSection ++ concat translated ++ endSection))
   where
     destinations = [temp | Just temp <- map instructionDestination instructions]
+    tempNames = nub destinations
+    frameSize = alignToEight (8 + 4 * length tempNames)
     tempOffsets =
         [ (temp, -12 - 4 * index)
-        | (temp, index) <- zip destinations [0 ..]
+        | (temp, index) <- zip tempNames [0 ..]
         ]
 
 --traduz instr intermédia
@@ -413,7 +434,7 @@ translateInstr tempOffsets index instruction =
         Assign destination atom -> do
             destinationOffset <- lookupTempOffset tempOffsets destination
             load <- loadAtom tempOffsets "$t0" atom
-            pure (load ++ ["    sw $t0, " ++ show destinationOffset ++ "($fp)"])
+            pure (load ++ ["    sw $t0"])
         AssignBinOp destination left operator right -> do
             destinationOffset <- lookupTempOffset tempOffsets destination
             loadLeft <- loadAtom tempOffsets "$t0" left
@@ -422,8 +443,7 @@ translateInstr tempOffsets index instruction =
                 ( loadLeft
                     ++ loadRight
                     ++ [ "    " ++ mipsOperator operator ++ " $t2, $t0, $t1"
-                       , "    sw $t2, " ++ show destinationOffset ++ "($fp)"
-                       ]
+                       , "    sw $t2"]  
                 )
         AssignUnOp destination operator operand -> do
             destinationOffset <- lookupTempOffset tempOffsets destination
@@ -431,8 +451,7 @@ translateInstr tempOffsets index instruction =
             pure
                 ( load
                     ++ [ "    " ++ mipsUnOperator operator ++ " $t2, $t0, $zero"
-                       , "    sw $t2, " ++ show destinationOffset ++ "($fp)"
-                       ]
+                       , "    sw $t2"]
                 )
         StoreVar name atom -> do
             load <- loadAtom tempOffsets "$t0" atom
