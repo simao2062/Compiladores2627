@@ -28,6 +28,7 @@ data Type
   | TyReal
   | TyBool
   | TyChar
+  | TyString
   | TyArray Int Type      -- exemplo: tamanho e tipo do elemento
   | TyFun [Type] Type     -- (tipos dos argumentos de uma função) -> tipo de retorno
   | TyProc [Type]         -- procedimentos sem retorno se houver
@@ -67,6 +68,8 @@ toSymbolType pascalType =
     IntegerType -> TyInt
     RealType -> TyReal
     BooleanType -> TyBool
+    CharType -> TyChar
+    StringType -> TyString
 
 --Vê se as variaveis das expr existem na tab de símbolos
 validateExpr :: SymbolTable -> Expr -> Either String ()

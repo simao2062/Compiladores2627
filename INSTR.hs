@@ -2,7 +2,7 @@ module INSTR where
 
 import Data.List (nub)
 import qualified AST
-import SymbolTable (SymbolTable, validateExpr, validateStatements)
+import SymbolTable (SymbolTable, lookupSym, validateExpr, validateStatements)
 
 type Temp = String
 
@@ -58,7 +58,9 @@ compileExpr expression =
 compileExprChecked :: SymbolTable -> AST.Expr -> Either String ([Instr], Temp)
 compileExprChecked symbols expression = do
     validateExpr symbols expression
-    pure (compileExpr expression)
+    let (instructions, resultTemp) = compileExpr expression
+    validateInstructions symbols instructions
+    pure (instructions, resultTemp)
 
 compileStatements :: [AST.Stmt] -> Either String [Instr]
 compileStatements statements = fst <$> compileStatementsFrom 1 statements
@@ -66,7 +68,42 @@ compileStatements statements = fst <$> compileStatementsFrom 1 statements
 compileStatementsChecked :: SymbolTable -> [AST.Stmt] -> Either String [Instr]
 compileStatementsChecked symbols statements = do
     validateStatements symbols statements
-    compileStatements statements
+    instructions <- compileStatements statements
+    validateInstructions symbols instructions
+    pure instructions
+
+--valida instrucoes geradas, vê se variáveis existem na tabela de símbolos
+validateInstructions :: SymbolTable -> [Instr] -> Either String ()
+validateInstructions symbols = mapM_ validateInstruction
+  where
+    validateInstruction instruction =
+        case instruction of
+            Assign _ atom -> validateAtom atom
+            AssignBinOp _ left _ right ->
+                validateAtom left >> validateAtom right
+            AssignUnOp _ _ atom -> validateAtom atom
+            StoreVar name atom ->
+                requireVariable name >> validateAtom atom
+            ReadVar name -> requireVariable name
+            ReadLine -> Right ()
+            WriteValue atom -> validateAtom atom
+            WriteString _ -> Right ()
+            WriteNewline -> Right ()
+            Label _ -> Right ()
+            Jump _ -> Right ()
+            JumpIfFalse atom _ -> validateAtom atom
+
+    validateAtom atom =
+        case atom of
+            VarAtom name -> requireVariable name
+            TempAtom _ -> Right ()
+            Number _ -> Right ()
+            Boolean _ -> Right ()
+
+    requireVariable name =
+        case lookupSym name symbols of
+            Just _ -> Right ()
+            Nothing -> Left ("Undeclared variable '" ++ name ++ "'.")
 
 --trata atribuições, reads e writes
 compileStatement :: AST.Stmt -> Either String [Instr]

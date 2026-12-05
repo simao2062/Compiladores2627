@@ -2,9 +2,16 @@ module Main where
 
 import AST (Input(..), PascalProgram(..), VarDecl(..))
 import ASTPrinter (prettyPrintInput)
-import INSTR (compileExpr, compileStatements, printMIPSWithVariables, renderInstr)
+import INSTR
+    ( compileExpr
+    , compileStatements
+    , compileStatementsChecked
+    , printMIPSWithVariables
+    , renderInstr
+    )
 import Lexer (alexScanTokens)
 import Parser (parse)
+import SymbolTable (buildSymbolTable)
 
 main :: IO ()
 main = do
@@ -21,12 +28,13 @@ main = do
                 case compileStatements statements of
                     Left message -> ioError (userError message)
                     Right generated -> pure (generated, Nothing, [])
-            ProgramInput (PascalProgram _ declarations statements) ->
-                case compileStatements statements of
-                    Left message -> ioError (userError message)
-                    Right generated ->
-                        let variables = concatMap declaredNames declarations
-                        in pure (generated, Nothing, variables)
+            ProgramInput (PascalProgram _ declarations statements) -> do --constroi tabela de símbolos e chama compileStatementsChecked para validar variaveis
+                symbols <- either (ioError . userError) pure
+                    (buildSymbolTable declarations)
+                generated <- either (ioError . userError) pure
+                    (compileStatementsChecked symbols statements)
+                let variables = concatMap declaredNames declarations
+                pure (generated, Nothing, variables)
     putStrLn "Instruções:"
     mapM_ (putStrLn . renderInstr) instructions
     maybe (pure ()) (putStrLn . ("Resultado em: " ++)) resultTemp
