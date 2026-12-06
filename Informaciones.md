@@ -30,7 +30,7 @@
 
 
 # Elimar ficheiros desnessários
-rm *.hi *.o Lexer.hs Parser.hs test
+rm *.hi *.o Lexer.hs Parser.hs test *.s
 
 # exemplo:
 
