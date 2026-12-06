@@ -540,7 +540,7 @@ translateSingleInstr state index instruction =
       ensureNoLiveTemps state
       pure (state, ["    la $a0, " ++ stringLabel index, "    li $v0, 4", "    syscall"])
 
-    -- WRITELN
+    -- WRITELN(faz \n para escrever uma linha em branco)
     WriteNewline -> do
       ensureNoLiveTemps state
       pure (state, ["    li $a0, 10", "    li $v0, 11", "    syscall"])

@@ -1,4 +1,9 @@
-- INSTR.hs: trata das instruções e variáveis recebidas pelo código(como texto) e cria endereços do cód interm.
+Introdução:
+Na segunda parte do trabalho, modificamos o nosso compilador de Pascal para gerar o código intermédio de um input dado e também o código em MIPS correspondente.
+Para isso, criamos os seguintes ficheiros:
+
+- INSTR.hs: Código principal que trata das instruções e variáveis recebidas pelo código e converte-as em código intermédio e em instruções MIPS.
+Para o código intermédio, criamos variáveis para cada instrução possível e para Atoms(correspondentes a variáveis ou números). 
   Ex: ao encontrar x, gera um endereço t1 := x
 
 - SymbolTable.hs: constrói uma tabela de variáveis a partir de declarações

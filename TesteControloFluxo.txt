@@ -41,5 +41,4 @@ begin
   if not continuar or (i <> limite) then
     writeln('A condicao final e verdadeira');
 
-  readln;
 end.
