@@ -148,9 +148,11 @@ WriteArgs
 
 WriteArg
     : Expr
-        { WriteExpr $1 }
-    | stringLiteral
-        { WriteStringLiteral $1 }
+        {
+          case $1 of
+            StringExpr value -> WriteStringLiteral value
+            expression -> WriteExpr expression
+        }
     | Expr ':' intNumber ':' intNumber
         { WriteFormat $1 (fromInteger $3) (fromInteger $5) }
 
@@ -171,6 +173,8 @@ Expr
         { IntExpr $1 }
     | realNumber
         { RealExpr $1 }
+    | stringLiteral
+        { StringExpr $1 }
     | true
         { BooleanExpr True }
     | false

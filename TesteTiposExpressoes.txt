@@ -1,16 +1,15 @@
 program TesteTiposExpressoes;
 
 var
-  inteiro, resultado: integer;
-  valorReal: real;
+  resultado, inteiro, valorReal: real;
   ativo: boolean;
   inicial: char;
   mensagem: string;
 
 begin
   { Declaracoes, atribuicoes e expressoes aritmeticas }
-  inteiro := 8;
-  resultado := (inteiro + 2) * 3 / 2 - 1;
+  inteiro := 8.0;
+  resultado := (inteiro + 2.0) * 3.0 / 2.0 - 1.0;
   valorReal := 12.5;
   ativo := true;
   inicial := 'A';
@@ -22,7 +21,7 @@ begin
   writeln(inicial, ' - ', mensagem);
 
   { Literais booleanos e operadores logicos }
-  writeln((resultado = 14) and ativo);
-  writeln((resultado <> 0) or false);
+  writeln((resultado = 14.0) and ativo);
+  writeln((resultado <> 0.0) or false);
   writeln(not false);
 end.

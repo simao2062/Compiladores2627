@@ -1,9 +1,10 @@
 module INSTR where
 
 import AST qualified
+import Data.Char (ord)
 import Data.List (nub)
 import Numeric (showFFloat)
-import SymbolTable (SymbolTable, SymbolInfo(..), Type(..), lookupSym, validateExpr, validateStatements)
+import SymbolTable (SymbolInfo (..), SymbolTable, Type (..), lookupSym, validateExpr, validateStatements)
 
 type Temp = String
 
@@ -16,6 +17,7 @@ data Instr
   | AssignBinOp Temp Atom InstrBinOp Atom -- VAR := atom binop atom
   | AssignUnOp Temp InstrUnOp Atom
   | StoreVar Var Atom
+  | StoreStringLiteral Var String
   | ReadVar Var
   | ReadLine
   | WriteValue PrintKind Atom
@@ -76,13 +78,31 @@ initialRegState =
 
 availableRegisters :: [String]
 availableRegisters =
-  [ "$t0","$t1","$t2","$t3","$t4","$t5","$t6","$t7","$t8","$t9",
-    "$s0","$s1","$s2","$s3","$s4","$s5","$s6","$s7"]
+  [ "$t0",
+    "$t1",
+    "$t2",
+    "$t3",
+    "$t4",
+    "$t5",
+    "$t6",
+    "$t7",
+    "$t8",
+    "$t9",
+    "$s0",
+    "$s1",
+    "$s2",
+    "$s3",
+    "$s4",
+    "$s5",
+    "$s6",
+    "$s7"
+  ]
 
 -- $f0 e $f12 ficam reservados para os syscalls (read/print real)
+
 availableFloatRegisters :: [String]
 availableFloatRegisters =
-  ["$f1","$f2","$f3","$f4","$f5","$f6","$f7","$f8","$f9","$f10","$f11"]
+  ["$f1", "$f2", "$f3", "$f4", "$f5", "$f6", "$f7", "$f8", "$f9", "$f10", "$f11"]
 
 isFloatReg :: String -> Bool
 isFloatReg register = take 2 register == "$f"
@@ -96,7 +116,7 @@ lookupTempRegister :: RegState -> Temp -> Either String String
 lookupTempRegister state temp =
   case lookup temp (tempRegisters state) of
     Just register -> Right register
-    Nothing -> Left ("MIPS: temporary " ++ temp ++ " has no register") --caso nao haja reg para o temp
+    Nothing -> Left ("MIPS: temporary " ++ temp ++ " has no register") -- caso nao haja reg para o temp
 
 -- reserva reg livre dentro dos disponiveis
 allocateRegister :: RegState -> Either String (String, RegState)
@@ -194,6 +214,7 @@ validateInstructions symbols = mapM_ validateInstruction
         AssignUnOp _ _ atom -> validateAtom atom
         StoreVar name atom ->
           requireVariable name >> validateAtom atom
+        StoreStringLiteral name _ -> requireVariable name
         ReadVar name -> requireVariable name
         ReadLine -> Right ()
         WriteValue _ atom -> validateAtom atom
@@ -228,6 +249,33 @@ compileStatementsFrom nextLabel symbols statements =
 compileStatementFrom :: SymbolTable -> Int -> AST.Stmt -> Either String ([Instr], Int)
 compileStatementFrom symbols nextLabel statement =
   case statement of
+    AST.AssignStmt name (AST.StringExpr value) -> do
+      target <-
+        maybe
+          (Left ("Undeclared variable '" ++ name ++ "'."))
+          (Right . symType)
+          (lookupSym name symbols)
+      case target of
+        TyString -> Right ([StoreStringLiteral name value], nextLabel)
+        TyChar ->
+          case value of
+            [character] ->
+              let temp = makeTemp TyChar 1
+               in Right
+                    ( [ Assign temp (Number (fromIntegral (ord character))),
+                        StoreVar name (TempAtom temp)
+                      ],
+                      nextLabel
+                    )
+            _ -> Left ("Character variable '" ++ name ++ "' needs a one-character literal.")
+        _ ->
+          Left
+            ( "Cannot assign a string literal to variable '"
+                ++ name
+                ++ "' of type "
+                ++ typeName target
+                ++ "."
+            )
     AST.AssignStmt name expression -> do
       target <-
         maybe
@@ -239,8 +287,13 @@ compileStatementFrom symbols nextLabel statement =
         then Right (instructions ++ [StoreVar name (TempAtom resultTemp)], nextLabel)
         else
           Left
-            ( "Cannot assign a value of type " ++ typeName resultType
-                ++ " to variable '" ++ name ++ "' of type " ++ typeName target ++ "."
+            ( "Cannot assign a value of type "
+                ++ typeName resultType
+                ++ " to variable '"
+                ++ name
+                ++ "' of type "
+                ++ typeName target
+                ++ "."
             )
     AST.ReadStmt names ->
       Right (map ReadVar names, nextLabel)
@@ -346,6 +399,8 @@ compileWriteArg symbols argument =
     AST.WriteExpr (AST.VariableExpr name)
       | Just (SymbolInfo TyString _) <- lookupSym name symbols ->
           Right [WriteValue PrintString (VarAtom name)]
+    AST.WriteExpr (AST.StringExpr value) ->
+      Right [WriteStringLiteral value]
     AST.WriteExpr expression -> do
       (instructions, resultTemp, resultType) <- compileExpr symbols expression
       pure (instructions ++ [WriteValue (printKindFor resultType) (TempAtom resultTemp)])
@@ -378,6 +433,8 @@ compileFrom symbols nextTemp expression =
     AST.RealExpr value ->
       let temp = makeTemp TyReal nextTemp
        in Right ([Assign temp (Number value)], temp, TyReal, nextTemp + 1)
+    AST.StringExpr _ ->
+      Left "String literals can only be assigned to string/char variables or written."
     AST.BooleanExpr value ->
       let temp = makeTemp TyBool nextTemp
        in Right ([Assign temp (Boolean value)], temp, TyBool, nextTemp + 1)
@@ -415,26 +472,29 @@ compileFrom symbols nextTemp expression =
             if leftType == TyBool && rightType == TyBool
               then Right TyBool
               else Left "'and'/'or' need boolean operands."
-        else
-          if leftType /= rightType
-            then
-              Left
-                ( "Type error: cannot combine " ++ typeName leftType ++ " with "
-                    ++ typeName rightType ++ " (no implicit conversion)."
-                )
-            else
-              if isIntegerDivision
-                then Right TyReal
-                else
-                  if isArith
-                    then
-                      if numeric leftType
-                        then Right leftType
-                        else Left ("Arithmetic needs numeric operands, not " ++ typeName leftType ++ ".")
-                    else
-                      if leftType `elem` [TyInt, TyReal, TyBool, TyChar]
-                        then Right TyBool
-                        else Left ("Cannot compare values of type " ++ typeName leftType ++ ".")
+          else
+            if leftType /= rightType
+              then
+                Left
+                  ( "Type error: cannot combine "
+                      ++ typeName leftType
+                      ++ " with "
+                      ++ typeName rightType
+                      ++ " (no implicit conversion)."
+                  )
+              else
+                if isIntegerDivision
+                  then Right TyReal
+                  else
+                    if isArith
+                      then
+                        if numeric leftType
+                          then Right leftType
+                          else Left ("Arithmetic needs numeric operands, not " ++ typeName leftType ++ ".")
+                      else
+                        if leftType `elem` [TyInt, TyReal, TyBool, TyChar]
+                          then Right TyBool
+                          else Left ("Cannot compare values of type " ++ typeName leftType ++ ".")
       let (leftOperandTemp, rightOperandTemp, conversions, afterConversions) =
             if isIntegerDivision
               then
@@ -508,6 +568,8 @@ renderInstr instruction =
         ++ renderAtom operand
     StoreVar name atom ->
       name ++ " := " ++ renderAtom atom
+    StoreStringLiteral name value ->
+      name ++ " := " ++ show value
     ReadVar name ->
       "read " ++ name
     ReadLine ->
@@ -574,24 +636,29 @@ generateMIPS = generateMIPSWithVariables []
 
 generateMIPSWithVariables :: [(Var, AST.PascalType)] -> [Instr] -> Either String String
 generateMIPSWithVariables declaredVariables instructions = do
-  translated <- translateInstructions declaredVariables instructions --handles reg aloc. and translates entire instruction list
+  translated <- translateInstructions declaredVariables instructions -- handles reg aloc. and translates entire instruction list
   let variables = nub (map fst declaredVariables ++ concatMap instructionVariables instructions)
       stringConstants =
         [ stringLabel index ++ ": .asciiz \"" ++ escapeMipsString value ++ "\""
         | (index, WriteStringLiteral value) <- zip [0 ..] instructions
         ]
+      assignedStringConstants =
+        [ assignedStringLabel index ++ ": .asciiz \"" ++ escapeMipsString value ++ "\""
+        | (index, StoreStringLiteral _ value) <- zip [0 ..] instructions
+        ]
       floatConstants =
         [ floatConstantLabel index ++ ": .float " ++ showFFloat Nothing value ""
-        | (index, Assign destination (Number value)) <- zip [0 ..] instructions
-        , isRealTemp destination
+        | (index, Assign destination (Number value)) <- zip [0 ..] instructions,
+          isRealTemp destination
         ]
       dataSection =
         [".data", ".align 2"]
           ++ map (variableStorage declaredVariables) variables
           ++ stringConstants
+          ++ assignedStringConstants
           ++ floatConstants
-      textSection = [ "", ".text", ".globl main", "main:"]
-      endSection =["    li $v0, 10", "    syscall"]
+      textSection = ["", ".text", ".globl main", "main:"]
+      endSection = ["    li $v0, 10", "    syscall"]
   pure (unlines (dataSection ++ textSection ++ translated ++ endSection))
 
 variableStorage :: [(Var, AST.PascalType)] -> Var -> String
@@ -648,12 +715,12 @@ translateSingleInstr declaredVariables state index instruction =
       (register, state1) <- allocateRegisterFor destination state
       load <-
         case atom of
-          Number _ | isFloatReg register ->
-            Right ["    l.s " ++ register ++ ", " ++ floatConstantLabel index]
+          Number _
+            | isFloatReg register ->
+                Right ["    l.s " ++ register ++ ", " ++ floatConstantLabel index]
           _ -> loadAtomIntoRegister register atom
       let state2 = bindTempRegister destination register state1
       pure (state2, load)
-
     IntToReal destination sourceTemp -> do
       (sourceRegister, state1) <- releaseTempRegister sourceTemp state
       if isFloatReg sourceRegister
@@ -686,8 +753,15 @@ translateSingleInstr declaredVariables state index instruction =
                       state {tempRegisters = (destination, leftRegister) : remainingTemps}
               pure
                 ( state2,
-                  [ "    " ++ mipsOperator operator ++ " " ++ leftRegister ++ ", "
-                      ++ leftRegister ++ ", " ++ rightRegister ]
+                  [ "    "
+                      ++ mipsOperator operator
+                      ++ " "
+                      ++ leftRegister
+                      ++ ", "
+                      ++ leftRegister
+                      ++ ", "
+                      ++ rightRegister
+                  ]
                 )
             else
               if isCompareOp operator
@@ -721,10 +795,16 @@ translateSingleInstr declaredVariables state index instruction =
                           state {tempRegisters = (destination, leftRegister) : remainingTemps}
                   pure
                     ( state2,
-                      [ "    " ++ floatOp ++ " " ++ leftRegister ++ ", "
-                          ++ leftRegister ++ ", " ++ rightRegister ]
+                      [ "    "
+                          ++ floatOp
+                          ++ " "
+                          ++ leftRegister
+                          ++ ", "
+                          ++ leftRegister
+                          ++ ", "
+                          ++ rightRegister
+                      ]
                     )
-
     AssignUnOp destination operator (TempAtom operandTemp) -> do
       operandRegister <- lookupTempRegister state operandTemp
       let remainingTemps =
@@ -743,6 +823,27 @@ translateSingleInstr declaredVariables state index instruction =
       ensureNoLiveTemps state2
       let storeOp = if isFloatReg register then "s.s" else "sw"
       pure (state2, ["    " ++ storeOp ++ " " ++ register ++ ", " ++ name])
+    StoreStringLiteral name value -> do
+      ensureNoLiveTemps state
+      if length value >= stringBufferSize
+        then Left ("MIPS: string literal assigned to '" ++ name ++ "' exceeds the buffer size.")
+        else
+          let copyLabel = "_copy_string_" ++ show index
+              doneLabel = "_copy_string_done_" ++ show index
+           in pure
+                ( state,
+                  [ "    la $t0, " ++ name,
+                    "    la $t1, " ++ assignedStringLabel index,
+                    copyLabel ++ ":",
+                    "    lb $t2, 0($t1)",
+                    "    sb $t2, 0($t0)",
+                    "    beq $t2, $zero, " ++ doneLabel,
+                    "    addi $t0, $t0, 1",
+                    "    addi $t1, $t1, 1",
+                    "    j " ++ copyLabel,
+                    doneLabel ++ ":"
+                  ]
+                )
 
     -- READ VAR
     ReadVar name -> do
@@ -804,17 +905,14 @@ translateSingleInstr declaredVariables state index instruction =
       (register, state2) <- releaseTempRegister temp state
       ensureNoLiveTemps state2
       pure (state2, ["    move $a0, " ++ register, "    li $v0, 1", "    syscall"])
-
     WriteValue PrintChar (TempAtom temp) -> do
       (register, state2) <- releaseTempRegister temp state
       ensureNoLiveTemps state2
       pure (state2, ["    move $a0, " ++ register, "    li $v0, 11", "    syscall"])
-
     WriteValue PrintReal (TempAtom temp) -> do
       (register, state2) <- releaseTempRegister temp state
       ensureNoLiveTemps state2
       pure (state2, ["    mov.s $f12, " ++ register, "    li $v0, 2", "    syscall"])
-
     WriteValue PrintString (VarAtom name) -> do
       ensureNoLiveTemps state
       pure (state, ["    la $a0, " ++ name, "    li $v0, 4", "    syscall"])
@@ -847,7 +945,6 @@ translateSingleInstr declaredVariables state index instruction =
         ( state2,
           ["    beq " ++ register ++ ", $zero, " ++ name]
         )
-
     other -> Left ("MIPS: unsupported instruction " ++ show other)
 
 -- carrega num, bool, var ou temp para um reg (inteiro ou float, conforme o reg)
@@ -877,6 +974,7 @@ instructionAtoms instruction =
     AssignBinOp _ left _ right -> [left, right]
     AssignUnOp _ _ operand -> [operand]
     StoreVar _ atom -> [atom]
+    StoreStringLiteral _ _ -> []
     WriteValue _ atom -> [atom]
     WriteStringLiteral _ -> []
     ReadVar _ -> []
@@ -891,6 +989,7 @@ instructionVariables instruction =
   [name | VarAtom name <- instructionAtoms instruction]
     ++ case instruction of
       StoreVar name _ -> [name]
+      StoreStringLiteral name _ -> [name]
       ReadVar name -> [name]
       _ -> []
 
@@ -899,6 +998,9 @@ stringLabel index = "__string_" ++ show index
 
 floatConstantLabel :: Int -> String
 floatConstantLabel index = "__float_constant_" ++ show index
+
+assignedStringLabel :: Int -> String
+assignedStringLabel index = "__assigned_string_" ++ show index
 
 escapeMipsString :: String -> String
 escapeMipsString = concatMap escape

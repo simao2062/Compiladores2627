@@ -12,6 +12,8 @@ begin
   writeln('Introduza i e limite:');
   readln(i, limite);
 
+  teste := 'a';
+  writeln(teste);
   readln(teste);
 
   continuar := true;

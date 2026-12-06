@@ -49,6 +49,8 @@ checkExpr declared expression =
             []
         RealExpr _ ->
             []
+        StringExpr _ ->
+            []
         BooleanExpr _ ->
             []
         VariableExpr name ->

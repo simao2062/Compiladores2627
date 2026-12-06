@@ -21,6 +21,8 @@ prettyPrintAST = unlines . render 0
                 [indent depth ++ "IntExpr " ++ show value]
             RealExpr value ->
                 [indent depth ++ "RealExpr " ++ show value]
+            StringExpr value ->
+                [indent depth ++ "StringExpr " ++ show value]
             BooleanExpr value ->
                 [indent depth ++ "BooleanExpr " ++ show value]
             VariableExpr name ->

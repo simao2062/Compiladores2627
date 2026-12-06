@@ -42,6 +42,7 @@ data WriteArg
 data Expr
     = IntExpr Integer
     | RealExpr Double
+    | StringExpr String
     | VariableExpr String
     | BinaryExpr BinOp Expr Expr
     | BooleanExpr Bool

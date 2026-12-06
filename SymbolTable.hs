@@ -77,6 +77,7 @@ validateExpr table expression =
   case expression of
     IntExpr _ -> Right ()
     RealExpr _ -> Right ()
+    StringExpr _ -> Right ()
     BooleanExpr _ -> Right ()
     VariableExpr name -> requireSymbol name table
     UnaryExpr _ operand -> validateExpr table operand
