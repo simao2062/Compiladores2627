@@ -54,6 +54,10 @@ data RegState = RegState
   }
   deriving (Show, Eq)
 
+-- Buffer Size Definition
+stringBufferSize :: Int
+stringBufferSize = 256
+
 -- register allocation
 
 initialRegState :: RegState
