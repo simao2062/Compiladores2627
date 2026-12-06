@@ -442,7 +442,7 @@ renderInstrUnOp operator =
   case operator of
     NOT -> "not"
 
---------------------- CRIAÇAO DO CODIGO EM MIPS (não otimizado) ---------------------
+--------------------- CRIAÇAO DO CODIGO EM MIPS (com alocaçao de registos) ---------------------
 
 -- escreve assembly num ficheiro
 printMIPS :: FilePath -> [Instr] -> IO ()
@@ -460,8 +460,7 @@ generateMIPS = generateMIPSWithVariables []
 
 generateMIPSWithVariables :: [Var] -> [Instr] -> Either String String
 generateMIPSWithVariables declaredVariables instructions = do
-  ----------------------- NEEDS FIXING--------------------------
-  translated <- translateSingleInstr state index instruction
+  translated <- translateInstructions instructions --translates entire instruction list
   let variables = nub (declaredVariables ++ concatMap instructionVariables instructions)
       stringConstants =
         [ stringLabel index ++ ": .asciiz \"" ++ escapeMipsString value ++ "\""
@@ -490,7 +489,7 @@ generateMIPSWithVariables declaredVariables instructions = do
           "    li $v0, 10",
           "    syscall"
         ]
-  pure (unlines (dataSection ++ textSection ++ concat translated ++ endSection))
+  pure (unlines (dataSection ++ textSection ++ translated ++ endSection))
   where
     destinations = [temp | Just temp <- map instructionDestination instructions]
     tempNames = nub destinations
