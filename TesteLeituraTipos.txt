@@ -1,0 +1,34 @@
+program TesteLeituraTipos;
+
+var
+  nome: string;
+  inicial: char;
+  idade: integer;
+  medida: real;
+  ativo: boolean;
+
+begin
+  write('Nome: ');
+  readln(nome);
+
+  write('Inicial: ');
+  readln(inicial);
+
+  write('Idade: ');
+  readln(idade);
+
+  write('Medida real: ');
+  readln(medida);
+
+  write('Ativo (0 ou 1): ');
+  readln(ativo);
+
+  writeln('Ola, ', nome, ' (', inicial, ')');
+  writeln('idade = ', idade);
+  writeln('medida = ', medida);
+
+  if ativo and (idade > 0) then
+    writeln('dados validos')
+  else
+    writeln('dados incompletos');
+end.

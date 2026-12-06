@@ -1,0 +1,32 @@
+program TesteReais;
+
+var
+  unidades, totalUnidades: integer;
+  taxa, percentual, acumulado: real;
+  atingiuMeta: boolean;
+
+begin
+  unidades := 3;
+  totalUnidades := 4;
+
+  { Divisao entre inteiros produz um resultado real. }
+  taxa := unidades / totalUnidades;
+  percentual := taxa * 100.0;
+
+  acumulado := 1.5;
+  while acumulado < 4.0 do
+  begin
+    acumulado := acumulado + 0.75;
+  end;
+
+  atingiuMeta := percentual >= 75.0;
+
+  writeln('taxa = ', taxa);
+  writeln('percentual = ', percentual);
+  writeln('acumulado = ', acumulado);
+
+  if atingiuMeta then
+    writeln('meta atingida')
+  else
+    writeln('meta nao atingida');
+end.

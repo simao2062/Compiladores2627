@@ -1,0 +1,33 @@
+program TesteStringsCharsBooleans;
+
+var
+  nome, saudacao: string;
+  inicial: char;
+  ativo: boolean;
+  repeticao: integer;
+
+begin
+  nome := 'Ada';
+  saudacao := 'Ola';
+  inicial := 'A';
+  ativo := true;
+  repeticao := 0;
+
+  writeln(saudacao, ', ', nome, '!');
+  write('Inicial: ');
+  writeln(inicial);
+
+  if ativo and (repeticao < 1) then
+  begin
+    writeln('utilizador ativo');
+  end
+  else
+    writeln('utilizador inativo');
+
+  repeticao := 1;
+  while repeticao <= 3 do
+  begin
+    writeln('repeticao ', repeticao);
+    repeticao := repeticao + 1;
+  end;
+end.

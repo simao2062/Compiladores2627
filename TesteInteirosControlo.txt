@@ -1,0 +1,36 @@
+program TesteInteirosControlo;
+
+var
+  i, limite, soma: integer;
+  continuar: boolean;
+
+begin
+  i := 1;
+  limite := 7;
+  soma := 0;
+  continuar := true;
+
+  while (i <= limite) and continuar do
+  begin
+    soma := soma + i;
+
+    if soma > 15 then
+      continuar := false
+    else
+      writeln('soma parcial = ', soma);
+
+    i := i + 1;
+  end;
+
+  if soma >= 15 then
+  begin
+    if continuar = false then
+      writeln('ciclo terminado pela condicao')
+    else
+      writeln('ciclo terminado pelo limite');
+  end
+  else
+    writeln('soma abaixo do esperado');
+
+  writeln('soma final = ', soma);
+end.
