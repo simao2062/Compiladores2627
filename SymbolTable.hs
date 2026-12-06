@@ -107,7 +107,7 @@ validateWriteArg :: SymbolTable -> WriteArg -> Either String ()
 validateWriteArg table argument =
   case argument of
     WriteExpr expression -> validateExpr table expression
-    WriteString _ -> Right ()
+    WriteStringLiteral _ -> Right ()
     WriteFormat expression _ _ -> validateExpr table expression
 
 requireSymbol :: Ident -> SymbolTable -> Either String ()

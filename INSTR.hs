@@ -2,9 +2,12 @@ module INSTR where
 
 import AST qualified
 import Data.List (nub)
-import SymbolTable (SymbolTable, lookupSym, validateExpr, validateStatements)
+import SymbolTable (SymbolTable, SymbolInfo(..), Type(..), lookupSym, validateExpr, validateStatements)
 
 type Temp = String
+
+data PrintKind = PrintInt | PrintReal | PrintString
+  deriving (Show, Eq)
 
 data Instr
   = Assign Temp Atom -- VAR := atom
@@ -13,8 +16,8 @@ data Instr
   | StoreVar Var Atom
   | ReadVar Var
   | ReadLine
-  | WriteValue Atom
-  | WriteString String
+  | WriteValue PrintKind Atom
+  | WriteStringLiteral String
   | WriteNewline
   | Label String
   | Jump String
@@ -137,13 +140,13 @@ compileExprChecked symbols expression = do
   validateInstructions symbols instructions
   pure (instructions, resultTemp)
 
-compileStatements :: [AST.Stmt] -> Either String [Instr]
-compileStatements statements = fst <$> compileStatementsFrom 1 statements
+compileStatements :: SymbolTable -> [AST.Stmt] -> Either String [Instr]
+compileStatements symbols statements = fst <$> compileStatementsFrom 1 symbols statements
 
 compileStatementsChecked :: SymbolTable -> [AST.Stmt] -> Either String [Instr]
 compileStatementsChecked symbols statements = do
   validateStatements symbols statements
-  instructions <- compileStatements statements
+  instructions <- compileStatements symbols statements
   validateInstructions symbols instructions
   pure instructions
 
@@ -161,8 +164,8 @@ validateInstructions symbols = mapM_ validateInstruction
           requireVariable name >> validateAtom atom
         ReadVar name -> requireVariable name
         ReadLine -> Right ()
-        WriteValue atom -> validateAtom atom
-        WriteString _ -> Right ()
+        WriteValue printKind atom -> validateAtom atom
+        WriteStringLiteral _ -> Right ()
         WriteNewline -> Right ()
         Label _ -> Right ()
         Jump _ -> Right ()
@@ -181,20 +184,20 @@ validateInstructions symbols = mapM_ validateInstruction
         Nothing -> Left ("Undeclared variable '" ++ name ++ "'.")
 
 -- trata atribuições, reads e writes
-compileStatement :: AST.Stmt -> Either String [Instr]
-compileStatement statement = fst <$> compileStatementFrom 1 statement
+compileStatement :: SymbolTable -> AST.Stmt -> Either String [Instr]
+compileStatement symbols statement = fst <$> compileStatementFrom symbols 1 statement
 
-compileStatementsFrom :: Int -> [AST.Stmt] -> Either String ([Instr], Int)
-compileStatementsFrom nextLabel statements =
+compileStatementsFrom :: Int -> SymbolTable -> [AST.Stmt] -> Either String ([Instr], Int)
+compileStatementsFrom nextLabel symbols statements =
   case statements of
     [] -> Right ([], nextLabel)
     statement : remaining -> do
-      (current, afterCurrent) <- compileStatementFrom nextLabel statement
-      (rest, afterRest) <- compileStatementsFrom afterCurrent remaining
+      (current, afterCurrent) <- compileStatementFrom symbols nextLabel statement
+      (rest, afterRest) <- compileStatementsFrom afterCurrent symbols remaining
       pure (current ++ rest, afterRest)
 
-compileStatementFrom :: Int -> AST.Stmt -> Either String ([Instr], Int)
-compileStatementFrom nextLabel statement =
+compileStatementFrom :: SymbolTable -> Int -> AST.Stmt -> Either String ([Instr], Int)
+compileStatementFrom symbols nextLabel statement =
   case statement of
     AST.AssignStmt name expression ->
       let (instructions, resultTemp) = compileExpr expression
@@ -207,31 +210,32 @@ compileStatementFrom nextLabel statement =
     AST.ReadLineStmt ->
       Right ([ReadLine], nextLabel)
     AST.WriteStmt arguments ->
-      (\instructions -> (instructions, nextLabel)) <$> compileWriteArgs arguments
+      (\instructions -> (instructions, nextLabel)) <$> compileWriteArgs symbols arguments
     AST.WriteLineStmt arguments ->
       ( \instructions ->
           (instructions ++ [WriteNewline], nextLabel)
       )
-        <$> compileWriteArgs arguments
+        <$> compileWriteArgs symbols arguments
     AST.BlockStmt statements ->
-      compileStatementsFrom nextLabel statements
+      compileStatementsFrom nextLabel symbols statements
     AST.IfStmt condition thenStatements elseStatements ->
-      compileIf nextLabel condition thenStatements elseStatements
+      compileIf nextLabel symbols condition thenStatements elseStatements
     AST.WhileStmt condition body ->
-      compileWhile nextLabel condition body
+      compileWhile nextLabel symbols condition body
 
 compileIf ::
   Int ->
+  SymbolTable ->
   AST.Expr ->
   [AST.Stmt] ->
   Maybe [AST.Stmt] ->
   Either String ([Instr], Int)
-compileIf nextLabel condition thenStatements elseStatements =
+compileIf nextLabel symbols condition thenStatements elseStatements =
   let (conditionInstructions, conditionTemp) = compileExpr condition
    in case elseStatements of
         Nothing -> do
           (thenInstructions, afterThen) <-
-            compileStatementsFrom (nextLabel + 1) thenStatements
+            compileStatementsFrom (nextLabel + 1) symbols thenStatements
           let endLabel = makeLabel nextLabel "if_end"
           pure
             ( conditionInstructions
@@ -244,9 +248,9 @@ compileIf nextLabel condition thenStatements elseStatements =
           let elseLabel = makeLabel nextLabel "if_else"
               endLabel = makeLabel (nextLabel + 1) "if_end"
           (thenInstructions, afterThen) <-
-            compileStatementsFrom (nextLabel + 2) thenStatements
+            compileStatementsFrom (nextLabel + 2) symbols thenStatements
           (elseInstructions, afterElse) <-
-            compileStatementsFrom afterThen elseBody
+            compileStatementsFrom afterThen symbols elseBody
           pure
             ( conditionInstructions
                 ++ [JumpIfFalse (TempAtom conditionTemp) elseLabel]
@@ -258,13 +262,13 @@ compileIf nextLabel condition thenStatements elseStatements =
             )
 
 -- gerador marca início do ciclo, avalia condição em cada iteração e salta para o fim quando é falsa
-compileWhile :: Int -> AST.Expr -> [AST.Stmt] -> Either String ([Instr], Int)
-compileWhile nextLabel condition body = do
+compileWhile :: Int -> SymbolTable -> AST.Expr -> [AST.Stmt] -> Either String ([Instr], Int)
+compileWhile nextLabel symbols condition body = do
   let startLabel = makeLabel nextLabel "while_start"
       endLabel = makeLabel (nextLabel + 1) "while_end"
       (conditionInstructions, conditionTemp) = compileExpr condition
   (bodyInstructions, afterBody) <-
-    compileStatementsFrom (nextLabel + 2) body
+    compileStatementsFrom (nextLabel + 2) symbols body
   pure
     ( [Label startLabel]
         ++ conditionInstructions
@@ -278,19 +282,64 @@ makeLabel :: Int -> String -> String
 makeLabel number category = "__" ++ category ++ "_" ++ show number
 
 -- compila cada arg do write/writeln
-compileWriteArgs :: [AST.WriteArg] -> Either String [Instr]
-compileWriteArgs = fmap concat . mapM compileWriteArg
+compileWriteArgs :: SymbolTable -> [AST.WriteArg] -> Either String [Instr]
+compileWriteArgs symbols = fmap concat . mapM (compileWriteArg symbols)
 
-compileWriteArg :: AST.WriteArg -> Either String [Instr]
-compileWriteArg argument =
+-- compileWriteArg :: AST.WriteArg -> Either String [Instr]
+-- compileWriteArg argument =
+--   case argument of
+--     AST.WriteExpr expression ->
+--       case compileExprChecked [] expression of
+      
+--         Left err -> Left err
+--         Right (instructions, resultTemp) ->
+--           Right (instructions ++ [WriteValue PrintInt (TempAtom resultTemp)])
+--         Right (instructions, resultTemp) ->
+--           Right (instructions ++ [WriteValue PrintReal (TempAtom resultTemp)])
+--         Right (instructions, resultTemp) ->
+--           Right (instructions ++ [WriteValue PrintString (TempAtom resultTemp)])
+--       -- --let (instructions, resultTemp) = compileExpr expression
+--       -- -- in Right (instructions ++ [WriteValue PrintInt (TempAtom resultTemp)])
+--     AST.WriteStringLiteral value ->
+--       Right [WriteStringLiteral value]
+--     AST.WriteFormat _ _ _ ->
+--       Left "Formatted write arguments are not supported by the integer MIPS backend."
+
+compileWriteArg :: SymbolTable -> AST.WriteArg -> Either String [Instr]
+compileWriteArg symbols argument =
   case argument of
+    AST.WriteExpr (AST.VariableExpr name)
+      | Just (SymbolInfo TyString _) <- lookupSym name symbols ->
+          Right [WriteValue PrintString (VarAtom name)]
     AST.WriteExpr expression ->
       let (instructions, resultTemp) = compileExpr expression
-       in Right (instructions ++ [WriteValue (TempAtom resultTemp)])
-    AST.WriteString value ->
-      Right [WriteString value]
+       in Right (instructions ++ [WriteValue (exprPrintKind symbols expression) (TempAtom resultTemp)])
+    AST.WriteStringLiteral value ->
+      Right [WriteStringLiteral value]
     AST.WriteFormat _ _ _ ->
       Left "Formatted write arguments are not supported by the integer MIPS backend."
+
+-- decide se a expressão é real ou inteira
+exprPrintKind :: SymbolTable -> AST.Expr -> PrintKind
+exprPrintKind symbols expression =
+  case expression of
+    AST.NumberExpr value
+      | value /= fromIntegral (round value :: Integer) -> PrintReal
+    AST.VariableExpr name ->
+      case lookupSym name symbols of
+        Just (SymbolInfo TyReal _) -> PrintReal
+        _ -> PrintInt
+    AST.UnaryExpr _ operand -> exprPrintKind symbols operand
+    AST.BinaryExpr operator left right
+      | isComparison operator -> PrintInt
+      | otherwise ->
+          case (exprPrintKind symbols left, exprPrintKind symbols right) of
+            (PrintInt, PrintInt) -> PrintInt
+            _ -> PrintReal
+    _ -> PrintInt
+  where
+    isComparison op = op `elem` [AST.EqualTo, AST.NotEqualTo, AST.LessThan, AST.LessEqualTo,
+                                 AST.GreaterThan, AST.GreaterEqualTo, AST.And, AST.Or]
 
 -- compila árvore recursivamente, recebe prox num do temp e devolve instr geradas, o temp com resultado e prox num
 compileFrom :: Int -> AST.Expr -> ([Instr], Temp, Int)
@@ -386,9 +435,9 @@ renderInstr instruction =
       "read " ++ name
     ReadLine ->
       "readline"
-    WriteValue atom ->
+    WriteValue printKind atom ->
       "write " ++ renderAtom atom
-    WriteString value ->
+    WriteStringLiteral value ->
       "write " ++ show value
     WriteNewline ->
       "writeln"
@@ -452,7 +501,7 @@ generateMIPSWithVariables declaredVariables instructions = do
   let variables = nub (declaredVariables ++ concatMap instructionVariables instructions)
       stringConstants =
         [ stringLabel index ++ ": .asciiz \"" ++ escapeMipsString value ++ "\""
-        | (index, WriteString value) <- zip [0 ..] instructions
+        | (index, WriteStringLiteral value) <- zip [0 ..] instructions
         ]
       dataSection =
         [".data", ".align 2"]
@@ -534,13 +583,22 @@ translateSingleInstr state index instruction =
       pure (state, [loopLabel ++ ":", "    li $v0, 12", "    syscall", "    li $t0, 10", "    bne $v0, $t0, " ++ loopLabel])
 
     -- WRITE atom(passado a $a0 para executar syscall)
-    WriteValue (TempAtom temp) -> do
+    WriteValue PrintInt (TempAtom temp) -> do
       (register, state2) <- releaseTempRegister temp state
       ensureNoLiveTemps state2
       pure (state2, ["    move $a0, " ++ register, "    li $v0, 1", "    syscall"])
 
+    WriteValue PrintReal (TempAtom temp) -> do
+      (register, state2) <- releaseTempRegister temp state
+      ensureNoLiveTemps state2
+      pure (state2, ["    move $f12, " ++ register, "    li $v0, 2", "    syscall"])
+
+    WriteValue PrintString (VarAtom name) -> do
+      ensureNoLiveTemps state
+      pure (state, ["    la $a0, " ++ name, "    li $v0, 4", "    syscall"])
+
     -- WRITE STRING
-    WriteString _ -> do
+    WriteStringLiteral _ -> do
       ensureNoLiveTemps state
       pure (state, ["    la $a0, " ++ stringLabel index, "    li $v0, 4", "    syscall"])
 
@@ -592,8 +650,8 @@ instructionAtoms instruction =
     AssignBinOp _ left _ right -> [left, right]
     AssignUnOp _ _ operand -> [operand]
     StoreVar _ atom -> [atom]
-    WriteValue atom -> [atom]
-    WriteString _ -> []
+    WriteValue printKind atom -> [atom]
+    WriteStringLiteral _ -> []
     ReadVar _ -> []
     ReadLine -> []
     WriteNewline -> []

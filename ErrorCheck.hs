@@ -16,6 +16,8 @@ checkStmt declared statement =
                 ++ checkExpr declared expression
         WriteStmt arguments ->
             concatMap (checkWriteArg declared) arguments
+        WriteLineStmt arguments ->
+            concatMap (checkWriteArg declared) arguments
         ReadStmt names ->
             concatMap (checkName declared "readln target") names
         ReadLineStmt ->
@@ -35,7 +37,7 @@ checkWriteArg declared argument =
     case argument of
         WriteExpr expression ->
             checkExpr declared expression
-        WriteString _ ->
+        WriteStringLiteral _ ->
             []
         WriteFormat expression _ _ ->
             checkExpr declared expression
@@ -44,8 +46,6 @@ checkExpr :: [String] -> Expr -> [String]
 checkExpr declared expression =
     case expression of
         NumberExpr _ ->
-            []
-        StringExpr _ ->
             []
         BooleanExpr _ ->
             []

@@ -147,7 +147,7 @@ WriteArg
     : Expr
         { WriteExpr $1 }
     | stringLiteral
-        { WriteString $1 }
+        { WriteStringLiteral $1 }
     | Expr ':' number ':' number
         { WriteFormat $1 $3 $5 }
 
