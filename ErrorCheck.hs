@@ -45,7 +45,9 @@ checkWriteArg declared argument =
 checkExpr :: [String] -> Expr -> [String]
 checkExpr declared expression =
     case expression of
-        NumberExpr _ ->
+        IntExpr _ ->
+            []
+        RealExpr _ ->
             []
         BooleanExpr _ ->
             []

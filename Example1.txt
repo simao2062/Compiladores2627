@@ -11,7 +11,7 @@ begin
   maxScore := 20;
   
   { Arithmetic expression to calculate percentage }
-  percentage := (score / maxScore) * 100;
+  percentage := (score / maxScore) * 100.0;
   
   { Bool check if percentage is 50% or higher }
   hasPassed := (percentage >= 50.0);
@@ -21,15 +21,15 @@ begin
   writeln('Percentage: ', percentage:0:1, '%'); { Format to 1 decimal place }
   writeln('Passed: ', hasPassed);
 
-  if percentage >= 50 then
+  if percentage >= 50.0 then
     writeln('Aprovado')
   else
     writeln('Reprovado');
 
-  while percentage >= 40 do
+  while percentage >= 40.0 do
   begin
     writeln('percentage is higher!');
-    percentage := percentage - 1;
+    percentage := percentage - 10.0;
   end;    
   
   readln; { Pause console }

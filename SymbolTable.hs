@@ -75,7 +75,8 @@ toSymbolType pascalType =
 validateExpr :: SymbolTable -> Expr -> Either String ()
 validateExpr table expression =
   case expression of
-    NumberExpr _ -> Right ()
+    IntExpr _ -> Right ()
+    RealExpr _ -> Right ()
     BooleanExpr _ -> Right ()
     VariableExpr name -> requireSymbol name table
     UnaryExpr _ operand -> validateExpr table operand

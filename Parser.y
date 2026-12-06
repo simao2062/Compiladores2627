@@ -14,7 +14,10 @@ import Lexer
     var        {KVar}
     begin      { KBegin }
     end        { KEnd }
-    number     { Number $$ }
+
+    intNumber { IntNumber $$ }
+    realNumber { RealNumber $$ }
+
     stringLiteral { StringLiteral $$ }
     identifier { Identifier $$ }
     integer    {KInteger}
@@ -148,8 +151,8 @@ WriteArg
         { WriteExpr $1 }
     | stringLiteral
         { WriteStringLiteral $1 }
-    | Expr ':' number ':' number
-        { WriteFormat $1 $3 $5 }
+    | Expr ':' intNumber ':' intNumber
+        { WriteFormat $1 (fromInteger $3) (fromInteger $5) }
 
 Expr
     : Expr '+' Expr 
@@ -164,8 +167,10 @@ Expr
         { $2 }
     | identifier    
         { VariableExpr $1 }
-    | number        
-        { NumberExpr $1 }
+    | intNumber        
+        { IntExpr $1 }
+    | realNumber
+        { RealExpr $1 }
     | true
         { BooleanExpr True }
     | false

@@ -2,6 +2,7 @@ module INSTR where
 
 import AST qualified
 import Data.List (nub)
+import Numeric (showFFloat)
 import SymbolTable (SymbolTable, SymbolInfo(..), Type(..), lookupSym, validateExpr, validateStatements)
 
 type Temp = String
@@ -11,6 +12,7 @@ data PrintKind = PrintInt | PrintReal | PrintString | PrintChar
 
 data Instr
   = Assign Temp Atom -- VAR := atom
+  | IntToReal Temp Temp
   | AssignBinOp Temp Atom InstrBinOp Atom -- VAR := atom binop atom
   | AssignUnOp Temp InstrUnOp Atom
   | StoreVar Var Atom
@@ -53,7 +55,8 @@ data InstrUnOp = NOT
 
 data RegState = RegState
   { tempRegisters :: [(Temp, String)],
-    freeRegisters :: [String]
+    freeRegisters :: [String],
+    freeFloatRegisters :: [String]
   }
   deriving (Show, Eq)
 
@@ -67,13 +70,26 @@ initialRegState :: RegState
 initialRegState =
   RegState
     { tempRegisters = [],
-      freeRegisters = availableRegisters
+      freeRegisters = availableRegisters,
+      freeFloatRegisters = availableFloatRegisters
     }
 
 availableRegisters :: [String]
 availableRegisters =
   [ "$t0","$t1","$t2","$t3","$t4","$t5","$t6","$t7","$t8","$t9",
     "$s0","$s1","$s2","$s3","$s4","$s5","$s6","$s7"]
+
+-- $f0 e $f12 ficam reservados para os syscalls (read/print real)
+availableFloatRegisters :: [String]
+availableFloatRegisters =
+  ["$f1","$f2","$f3","$f4","$f5","$f6","$f7","$f8","$f9","$f10","$f11"]
+
+isFloatReg :: String -> Bool
+isFloatReg register = take 2 register == "$f"
+
+-- temps reais chamam-se f1, f2, ...; os restantes t1, t2, ...
+isRealTemp :: Temp -> Bool
+isRealTemp temp = take 1 temp == "f"
 
 -- obtém reg de um temp
 lookupTempRegister :: RegState -> Temp -> Either String String
@@ -93,6 +109,24 @@ allocateRegister state =
           state {freeRegisters = remaining}
         )
 
+-- reserva reg do tipo certo (float para temps reais, inteiro para os outros)
+allocateRegisterFor :: Temp -> RegState -> Either String (String, RegState)
+allocateRegisterFor temp state
+  | isRealTemp temp =
+      case freeFloatRegisters state of
+        [] -> Left "MIPS: ran out of float registers"
+        register : remaining ->
+          Right (register, state {freeFloatRegisters = remaining})
+  | otherwise = allocateRegister state
+
+-- devolve um reg à lista certa
+giveBack :: String -> RegState -> RegState
+giveBack register state
+  | isFloatReg register =
+      state {freeFloatRegisters = register : freeFloatRegisters state}
+  | otherwise =
+      state {freeRegisters = register : freeRegisters state}
+
 -- liberta reg qnd não precisamos de temp
 releaseTempRegister :: Temp -> RegState -> Either String (String, RegState)
 releaseTempRegister temp state =
@@ -102,12 +136,9 @@ releaseTempRegister temp state =
     Just register ->
       Right
         ( register,
-          state
-            { tempRegisters =
-                filter ((/= temp) . fst) (tempRegisters state),
-              freeRegisters =
-                register : freeRegisters state
-            }
+          giveBack
+            register
+            state {tempRegisters = filter ((/= temp) . fst) (tempRegisters state)}
         )
 
 -- associa um temp a um reg
@@ -126,17 +157,17 @@ ensureNoLiveTemps state =
     then Right ()
     else Left "MIPS: temporary registers were not released"
 
--- inicia num e devolve instr e o temp final que guarda o res
-compileExpr :: AST.Expr -> ([Instr], Temp)
-compileExpr expression =
-  let (instructions, result, _) = compileFrom 1 expression
-   in (instructions, result)
+-- compila uma expressão: devolve instr, o temp com o resultado e o tipo
+compileExpr :: SymbolTable -> AST.Expr -> Either String ([Instr], Temp, Type)
+compileExpr symbols expression = do
+  (instructions, result, resultType, _) <- compileFrom symbols 1 expression
+  pure (instructions, result, resultType)
 
 -- verifica nomes com tabela de símbolos antes de compilar
 compileExprChecked :: SymbolTable -> AST.Expr -> Either String ([Instr], Temp)
 compileExprChecked symbols expression = do
   validateExpr symbols expression
-  let (instructions, resultTemp) = compileExpr expression
+  (instructions, resultTemp, _) <- compileExpr symbols expression
   validateInstructions symbols instructions
   pure (instructions, resultTemp)
 
@@ -157,6 +188,7 @@ validateInstructions symbols = mapM_ validateInstruction
     validateInstruction instruction =
       case instruction of
         Assign _ atom -> validateAtom atom
+        IntToReal _ source -> validateAtom (TempAtom source)
         AssignBinOp _ left _ right ->
           validateAtom left >> validateAtom right
         AssignUnOp _ _ atom -> validateAtom atom
@@ -164,7 +196,7 @@ validateInstructions symbols = mapM_ validateInstruction
           requireVariable name >> validateAtom atom
         ReadVar name -> requireVariable name
         ReadLine -> Right ()
-        WriteValue printKind atom -> validateAtom atom
+        WriteValue _ atom -> validateAtom atom
         WriteStringLiteral _ -> Right ()
         WriteNewline -> Right ()
         Label _ -> Right ()
@@ -183,10 +215,6 @@ validateInstructions symbols = mapM_ validateInstruction
         Just _ -> Right ()
         Nothing -> Left ("Undeclared variable '" ++ name ++ "'.")
 
--- trata atribuições, reads e writes
-compileStatement :: SymbolTable -> AST.Stmt -> Either String [Instr]
-compileStatement symbols statement = fst <$> compileStatementFrom symbols 1 statement
-
 compileStatementsFrom :: Int -> SymbolTable -> [AST.Stmt] -> Either String ([Instr], Int)
 compileStatementsFrom nextLabel symbols statements =
   case statements of
@@ -196,14 +224,23 @@ compileStatementsFrom nextLabel symbols statements =
       (rest, afterRest) <- compileStatementsFrom afterCurrent symbols remaining
       pure (current ++ rest, afterRest)
 
+-- trata atribuições, reads, writes, if e while
 compileStatementFrom :: SymbolTable -> Int -> AST.Stmt -> Either String ([Instr], Int)
 compileStatementFrom symbols nextLabel statement =
   case statement of
-    AST.AssignStmt name expression ->
-      let (instructions, resultTemp) = compileExpr expression
-       in Right
-            ( instructions ++ [StoreVar name (TempAtom resultTemp)],
-              nextLabel
+    AST.AssignStmt name expression -> do
+      target <-
+        maybe
+          (Left ("Undeclared variable '" ++ name ++ "'."))
+          (Right . symType)
+          (lookupSym name symbols)
+      (instructions, resultTemp, resultType, _) <- compileFrom symbols 1 expression
+      if target == resultType
+        then Right (instructions ++ [StoreVar name (TempAtom resultTemp)], nextLabel)
+        else
+          Left
+            ( "Cannot assign a value of type " ++ typeName resultType
+                ++ " to variable '" ++ name ++ "' of type " ++ typeName target ++ "."
             )
     AST.ReadStmt names ->
       Right (map ReadVar names, nextLabel)
@@ -223,6 +260,24 @@ compileStatementFrom symbols nextLabel statement =
     AST.WhileStmt condition body ->
       compileWhile nextLabel symbols condition body
 
+typeName :: Type -> String
+typeName ty =
+  case ty of
+    TyInt -> "integer"
+    TyReal -> "real"
+    TyBool -> "boolean"
+    TyChar -> "char"
+    TyString -> "string"
+    _ -> show ty
+
+-- a condição de if/while tem de ser booleana
+compileCondition :: SymbolTable -> AST.Expr -> Either String ([Instr], Temp)
+compileCondition symbols condition = do
+  (instructions, resultTemp, resultType) <- compileExpr symbols condition
+  if resultType == TyBool
+    then Right (instructions, resultTemp)
+    else Left ("Condition must be boolean, but it has type " ++ typeName resultType ++ ".")
+
 compileIf ::
   Int ->
   SymbolTable ->
@@ -230,43 +285,43 @@ compileIf ::
   [AST.Stmt] ->
   Maybe [AST.Stmt] ->
   Either String ([Instr], Int)
-compileIf nextLabel symbols condition thenStatements elseStatements =
-  let (conditionInstructions, conditionTemp) = compileExpr condition
-   in case elseStatements of
-        Nothing -> do
-          (thenInstructions, afterThen) <-
-            compileStatementsFrom (nextLabel + 1) symbols thenStatements
-          let endLabel = makeLabel nextLabel "if_end"
-          pure
-            ( conditionInstructions
-                ++ [JumpIfFalse (TempAtom conditionTemp) endLabel]
-                ++ thenInstructions
-                ++ [Label endLabel],
-              afterThen
-            )
-        Just elseBody -> do
-          let elseLabel = makeLabel nextLabel "if_else"
-              endLabel = makeLabel (nextLabel + 1) "if_end"
-          (thenInstructions, afterThen) <-
-            compileStatementsFrom (nextLabel + 2) symbols thenStatements
-          (elseInstructions, afterElse) <-
-            compileStatementsFrom afterThen symbols elseBody
-          pure
-            ( conditionInstructions
-                ++ [JumpIfFalse (TempAtom conditionTemp) elseLabel]
-                ++ thenInstructions
-                ++ [Jump endLabel, Label elseLabel]
-                ++ elseInstructions
-                ++ [Label endLabel],
-              afterElse
-            )
+compileIf nextLabel symbols condition thenStatements elseStatements = do
+  (conditionInstructions, conditionTemp) <- compileCondition symbols condition
+  case elseStatements of
+    Nothing -> do
+      (thenInstructions, afterThen) <-
+        compileStatementsFrom (nextLabel + 1) symbols thenStatements
+      let endLabel = makeLabel nextLabel "if_end"
+      pure
+        ( conditionInstructions
+            ++ [JumpIfFalse (TempAtom conditionTemp) endLabel]
+            ++ thenInstructions
+            ++ [Label endLabel],
+          afterThen
+        )
+    Just elseBody -> do
+      let elseLabel = makeLabel nextLabel "if_else"
+          endLabel = makeLabel (nextLabel + 1) "if_end"
+      (thenInstructions, afterThen) <-
+        compileStatementsFrom (nextLabel + 2) symbols thenStatements
+      (elseInstructions, afterElse) <-
+        compileStatementsFrom afterThen symbols elseBody
+      pure
+        ( conditionInstructions
+            ++ [JumpIfFalse (TempAtom conditionTemp) elseLabel]
+            ++ thenInstructions
+            ++ [Jump endLabel, Label elseLabel]
+            ++ elseInstructions
+            ++ [Label endLabel],
+          afterElse
+        )
 
 -- gerador marca início do ciclo, avalia condição em cada iteração e salta para o fim quando é falsa
 compileWhile :: Int -> SymbolTable -> AST.Expr -> [AST.Stmt] -> Either String ([Instr], Int)
 compileWhile nextLabel symbols condition body = do
   let startLabel = makeLabel nextLabel "while_start"
       endLabel = makeLabel (nextLabel + 1) "while_end"
-      (conditionInstructions, conditionTemp) = compileExpr condition
+  (conditionInstructions, conditionTemp) <- compileCondition symbols condition
   (bodyInstructions, afterBody) <-
     compileStatementsFrom (nextLabel + 2) symbols body
   pure
@@ -285,109 +340,125 @@ makeLabel number category = "__" ++ category ++ "_" ++ show number
 compileWriteArgs :: SymbolTable -> [AST.WriteArg] -> Either String [Instr]
 compileWriteArgs symbols = fmap concat . mapM (compileWriteArg symbols)
 
--- compileWriteArg :: AST.WriteArg -> Either String [Instr]
--- compileWriteArg argument =
---   case argument of
---     AST.WriteExpr expression ->
---       case compileExprChecked [] expression of
-      
---         Left err -> Left err
---         Right (instructions, resultTemp) ->
---           Right (instructions ++ [WriteValue PrintInt (TempAtom resultTemp)])
---         Right (instructions, resultTemp) ->
---           Right (instructions ++ [WriteValue PrintReal (TempAtom resultTemp)])
---         Right (instructions, resultTemp) ->
---           Right (instructions ++ [WriteValue PrintString (TempAtom resultTemp)])
---       -- --let (instructions, resultTemp) = compileExpr expression
---       -- -- in Right (instructions ++ [WriteValue PrintInt (TempAtom resultTemp)])
---     AST.WriteStringLiteral value ->
---       Right [WriteStringLiteral value]
---     AST.WriteFormat _ _ _ ->
---       Left "Formatted write arguments are not supported by the integer MIPS backend."
-
 compileWriteArg :: SymbolTable -> AST.WriteArg -> Either String [Instr]
 compileWriteArg symbols argument =
   case argument of
     AST.WriteExpr (AST.VariableExpr name)
       | Just (SymbolInfo TyString _) <- lookupSym name symbols ->
           Right [WriteValue PrintString (VarAtom name)]
-      | Just (SymbolInfo TyChar _) <- lookupSym name symbols ->
-          let (instructions, resultTemp) = compileExpr (AST.VariableExpr name)
-           in Right (instructions ++ [WriteValue PrintChar (TempAtom resultTemp)])
-           
-    AST.WriteExpr expression ->
-      let (instructions, resultTemp) = compileExpr expression
-       in Right (instructions ++ [WriteValue (exprPrintKind symbols expression) (TempAtom resultTemp)])
+    AST.WriteExpr expression -> do
+      (instructions, resultTemp, resultType) <- compileExpr symbols expression
+      pure (instructions ++ [WriteValue (printKindFor resultType) (TempAtom resultTemp)])
     AST.WriteStringLiteral value ->
       Right [WriteStringLiteral value]
-    AST.WriteFormat _ _ _ ->
-      Left "Formatted write arguments are not supported by the integer MIPS backend."
+    -- x:larg:dec -> a formatação é ignorada, escreve o valor normalmente
+    AST.WriteFormat expression _ _ ->
+      compileWriteArg symbols (AST.WriteExpr expression)
 
--- decide se a expressão é real ou inteira
-exprPrintKind :: SymbolTable -> AST.Expr -> PrintKind
-exprPrintKind symbols expression =
+printKindFor :: Type -> PrintKind
+printKindFor ty =
+  case ty of
+    TyReal -> PrintReal
+    TyChar -> PrintChar
+    _ -> PrintInt
+
+-- temps reais chamam-se f<n>, os outros t<n>
+makeTemp :: Type -> Int -> Temp
+makeTemp TyReal number = "f" ++ show number
+makeTemp _ number = "t" ++ show number
+
+-- compila árvore recursivamente, recebe prox num do temp e devolve instr geradas,
+-- o temp com resultado, o tipo do resultado e o prox num
+compileFrom :: SymbolTable -> Int -> AST.Expr -> Either String ([Instr], Temp, Type, Int)
+compileFrom symbols nextTemp expression =
   case expression of
-    AST.NumberExpr value
-      | value /= fromIntegral (round value :: Integer) -> PrintReal
+    AST.IntExpr value ->
+      let temp = makeTemp TyInt nextTemp
+       in Right ([Assign temp (Number (fromInteger value))], temp, TyInt, nextTemp + 1)
+    AST.RealExpr value ->
+      let temp = makeTemp TyReal nextTemp
+       in Right ([Assign temp (Number value)], temp, TyReal, nextTemp + 1)
+    AST.BooleanExpr value ->
+      let temp = makeTemp TyBool nextTemp
+       in Right ([Assign temp (Boolean value)], temp, TyBool, nextTemp + 1)
     AST.VariableExpr name ->
       case lookupSym name symbols of
-        Just (SymbolInfo TyReal _) -> PrintReal
-        _ -> PrintInt
-    AST.UnaryExpr _ operand -> exprPrintKind symbols operand
-    AST.BinaryExpr operator left right
-      | isComparison operator -> PrintInt
-      | otherwise ->
-          case (exprPrintKind symbols left, exprPrintKind symbols right) of
-            (PrintInt, PrintInt) -> PrintInt
-            _ -> PrintReal
-    _ -> PrintInt
-  where
-    isComparison op = op `elem` [AST.EqualTo, AST.NotEqualTo, AST.LessThan, AST.LessEqualTo,
-                                 AST.GreaterThan, AST.GreaterEqualTo, AST.And, AST.Or]
-
--- compila árvore recursivamente, recebe prox num do temp e devolve instr geradas, o temp com resultado e prox num
-compileFrom :: Int -> AST.Expr -> ([Instr], Temp, Int)
-compileFrom nextTemp expression =
-  case expression of
-    AST.NumberExpr value ->
-      let temp = makeTemp nextTemp
-       in ([Assign temp (Number value)], temp, nextTemp + 1) -- cria instr pra numeros como t1 := 2.0
-    AST.BooleanExpr value ->
-      let temp = makeTemp nextTemp
-       in ([Assign temp (Boolean value)], temp, nextTemp + 1)
-    AST.VariableExpr name ->
-      let temp = makeTemp nextTemp
-       in ([Assign temp (VarAtom name)], temp, nextTemp + 1) -- cria instr para variavel como t2 := x
-    AST.UnaryExpr operator operand ->
-      let (operandInstructions, operandTemp, afterOperand) =
-            compileFrom nextTemp operand
-          resultTemp = makeTemp afterOperand
-          instruction =
-            AssignUnOp
-              resultTemp
-              (toInstrUnOp operator)
-              (TempAtom operandTemp)
-       in (operandInstructions ++ [instruction], resultTemp, afterOperand + 1)
-    AST.BinaryExpr operator left right ->
-      let (leftInstructions, leftTemp, afterLeft) =
-            compileFrom nextTemp left
-          (rightInstructions, rightTemp, afterRight) =
-            compileFrom afterLeft right
-          resultTemp = makeTemp afterRight
+        Nothing -> Left ("Undeclared variable '" ++ name ++ "'.")
+        Just (SymbolInfo TyString _) ->
+          Left ("String variable '" ++ name ++ "' cannot be used in an expression.")
+        Just info ->
+          let temp = makeTemp (symType info) nextTemp
+           in Right ([Assign temp (VarAtom name)], temp, symType info, nextTemp + 1)
+    AST.UnaryExpr operator operand -> do
+      (operandInstructions, operandTemp, operandType, afterOperand) <-
+        compileFrom symbols nextTemp operand
+      if operandType /= TyBool
+        then Left "'not' needs a boolean operand."
+        else
+          let resultTemp = makeTemp TyBool afterOperand
+              instruction =
+                AssignUnOp resultTemp (toInstrUnOp operator) (TempAtom operandTemp)
+           in Right (operandInstructions ++ [instruction], resultTemp, TyBool, afterOperand + 1)
+    AST.BinaryExpr operator left right -> do
+      (leftInstructions, leftTemp, leftType, afterLeft) <-
+        compileFrom symbols nextTemp left
+      (rightInstructions, rightTemp, rightType, afterRight) <-
+        compileFrom symbols afterLeft right
+      let numeric ty = ty == TyInt || ty == TyReal
+          isArith = operator `elem` [AST.Add, AST.Subtract, AST.Multiply, AST.Divide]
+          isLogic = operator `elem` [AST.And, AST.Or]
+          isIntegerDivision =
+            operator == AST.Divide && leftType == TyInt && rightType == TyInt
+      resultType <-
+        if isLogic
+          then
+            if leftType == TyBool && rightType == TyBool
+              then Right TyBool
+              else Left "'and'/'or' need boolean operands."
+        else
+          if leftType /= rightType
+            then
+              Left
+                ( "Type error: cannot combine " ++ typeName leftType ++ " with "
+                    ++ typeName rightType ++ " (no implicit conversion)."
+                )
+            else
+              if isIntegerDivision
+                then Right TyReal
+                else
+                  if isArith
+                    then
+                      if numeric leftType
+                        then Right leftType
+                        else Left ("Arithmetic needs numeric operands, not " ++ typeName leftType ++ ".")
+                    else
+                      if leftType `elem` [TyInt, TyReal, TyBool, TyChar]
+                        then Right TyBool
+                        else Left ("Cannot compare values of type " ++ typeName leftType ++ ".")
+      let (leftOperandTemp, rightOperandTemp, conversions, afterConversions) =
+            if isIntegerDivision
+              then
+                let leftRealTemp = makeTemp TyReal afterRight
+                    rightRealTemp = makeTemp TyReal (afterRight + 1)
+                 in ( leftRealTemp,
+                      rightRealTemp,
+                      [IntToReal leftRealTemp leftTemp, IntToReal rightRealTemp rightTemp],
+                      afterRight + 2
+                    )
+              else (leftTemp, rightTemp, [], afterRight)
+          resultTemp = makeTemp resultType afterConversions
           instruction =
             AssignBinOp
               resultTemp
-              (TempAtom leftTemp)
+              (TempAtom leftOperandTemp)
               (toInstrBinOp operator)
-              (TempAtom rightTemp)
-       in ( leftInstructions ++ rightInstructions ++ [instruction], -- compila operandos e cria a instr que combina left e right instr
-            resultTemp,
-            afterRight + 1
-          )
-
--- o temp é só o t + um num (transforma 4 em t4)
-makeTemp :: Int -> Temp
-makeTemp number = "t" ++ show number
+              (TempAtom rightOperandTemp)
+      Right
+        ( leftInstructions ++ rightInstructions ++ conversions ++ [instruction],
+          resultTemp,
+          resultType,
+          afterConversions + 1
+        )
 
 --------------------- Converter e imprimir instruções ---------------------
 
@@ -419,6 +490,8 @@ renderInstr instruction =
   case instruction of
     Assign destination atom ->
       destination ++ " := " ++ renderAtom atom
+    IntToReal destination source ->
+      destination ++ " := intToReal " ++ source
     AssignBinOp destination left operator right ->
       destination
         ++ " := "
@@ -439,7 +512,7 @@ renderInstr instruction =
       "read " ++ name
     ReadLine ->
       "readline"
-    WriteValue printKind atom ->
+    WriteValue _ atom ->
       "write " ++ renderAtom atom
     WriteStringLiteral value ->
       "write " ++ show value
@@ -507,23 +580,26 @@ generateMIPSWithVariables declaredVariables instructions = do
         [ stringLabel index ++ ": .asciiz \"" ++ escapeMipsString value ++ "\""
         | (index, WriteStringLiteral value) <- zip [0 ..] instructions
         ]
+      floatConstants =
+        [ floatConstantLabel index ++ ": .float " ++ showFFloat Nothing value ""
+        | (index, Assign destination (Number value)) <- zip [0 ..] instructions
+        , isRealTemp destination
+        ]
       dataSection =
         [".data", ".align 2"]
           ++ map (variableStorage declaredVariables) variables
           ++ stringConstants
+          ++ floatConstants
       textSection = [ "", ".text", ".globl main", "main:"]
       endSection =["    li $v0, 10", "    syscall"]
   pure (unlines (dataSection ++ textSection ++ translated ++ endSection))
 
 variableStorage :: [(Var, AST.PascalType)] -> Var -> String
 variableStorage declaredVariables name =
-  name
-    ++ ": .space "
-    ++ show
-      ( case lookup name declaredVariables of
-          Just AST.StringType -> stringBufferSize
-          _ -> 4
-      )
+  case lookup name declaredVariables of
+    Just AST.StringType -> name ++ ": .space " ++ show stringBufferSize
+    Just AST.RealType -> name ++ ": .float 0.0"
+    _ -> name ++ ": .space 4"
 
 -- traduz instr intermédia
 translateInstructions :: [(Var, AST.PascalType)] -> [Instr] -> Either String [String]
@@ -539,34 +615,116 @@ translateInstructions declaredVariables instructions =
       remainingCode <- go nextState remaining
       pure (currentCode ++ remainingCode)
 
+isCompareOp :: InstrBinOp -> Bool
+isCompareOp operator =
+  operator `elem` [EQUAL, NOT_EQUAL, LESS_THAN, LESS_EQUAL, GREATER_THAN, GREATER_EQUAL]
+
+floatArithOp :: InstrBinOp -> Either String String
+floatArithOp operator =
+  case operator of
+    PLUS -> Right "add.s"
+    MINUS -> Right "sub.s"
+    MULT -> Right "mul.s"
+    DIV -> Right "div.s"
+    _ -> Left ("MIPS: operator " ++ show operator ++ " is not valid on reals")
+
+-- (instr de comparação, operando 1, operando 2, branch quando o resultado é VERDADEIRO)
+floatCompareParts :: InstrBinOp -> String -> String -> Either String (String, String, String, String)
+floatCompareParts operator l r =
+  case operator of
+    EQUAL -> Right ("c.eq.s", l, r, "bc1t")
+    NOT_EQUAL -> Right ("c.eq.s", l, r, "bc1f")
+    LESS_THAN -> Right ("c.lt.s", l, r, "bc1t")
+    LESS_EQUAL -> Right ("c.le.s", l, r, "bc1t")
+    GREATER_THAN -> Right ("c.lt.s", r, l, "bc1t")
+    GREATER_EQUAL -> Right ("c.le.s", r, l, "bc1t")
+    _ -> Left "MIPS: not a comparison operator"
+
 translateSingleInstr :: [(Var, AST.PascalType)] -> RegState -> Int -> Instr -> Either String (RegState, [String])
 translateSingleInstr declaredVariables state index instruction =
   case instruction of
     -- VAR := atom
     Assign destination atom -> do
-      (register, state1) <- allocateRegister state
-      load <- loadAtomIntoRegister register atom
+      (register, state1) <- allocateRegisterFor destination state
+      load <-
+        case atom of
+          Number _ | isFloatReg register ->
+            Right ["    l.s " ++ register ++ ", " ++ floatConstantLabel index]
+          _ -> loadAtomIntoRegister register atom
       let state2 = bindTempRegister destination register state1
       pure (state2, load)
 
+    IntToReal destination sourceTemp -> do
+      (sourceRegister, state1) <- releaseTempRegister sourceTemp state
+      if isFloatReg sourceRegister
+        then Left "MIPS: expected an integer register for int-to-real conversion"
+        else do
+          (destinationRegister, state2) <- allocateRegisterFor destination state1
+          let state3 = bindTempRegister destination destinationRegister state2
+          pure
+            ( state3,
+              [ "    mtc1 " ++ sourceRegister ++ ", " ++ destinationRegister,
+                "    cvt.s.w " ++ destinationRegister ++ ", " ++ destinationRegister
+              ]
+            )
+
     -- VAR := atom binop atom
     AssignBinOp destination (TempAtom leftTemp) operator (TempAtom rightTemp) -> do
-      -- vemos reg dos 2 operandos, fazemos operaçao(usando reg esq), eliminamos 2 temps antigos, pomos res no reg esq, libertamos reg dir
       leftRegister <- lookupTempRegister state leftTemp
       rightRegister <- lookupTempRegister state rightTemp
+      let remainingTemps =
+            filter (\(temp, _) -> temp /= leftTemp && temp /= rightTemp) (tempRegisters state)
       if leftRegister == rightRegister
         then Left "MIPS: two live temporaries share a register"
-        else do
-          let remainingTemps =
-                filter (\(temp, _) -> temp /= leftTemp && temp /= rightTemp) (tempRegisters state)
-              state2 =
-                RegState
-                  { tempRegisters =
-                      (destination, leftRegister) : remainingTemps,
-                    freeRegisters =
-                      rightRegister : freeRegisters state
-                  }
-          pure (state2, ["    " ++ mipsOperator operator ++ " " ++ leftRegister ++ ", " ++ leftRegister ++ ", " ++ rightRegister])
+        else
+          if not (isFloatReg leftRegister)
+            then do
+              -- inteiros: resultado fica no reg esquerdo, reg direito é libertado
+              let state2 =
+                    giveBack
+                      rightRegister
+                      state {tempRegisters = (destination, leftRegister) : remainingTemps}
+              pure
+                ( state2,
+                  [ "    " ++ mipsOperator operator ++ " " ++ leftRegister ++ ", "
+                      ++ leftRegister ++ ", " ++ rightRegister ]
+                )
+            else
+              if isCompareOp operator
+                then do
+                  -- comparação de reais: o resultado é um INTEIRO (0/1) num reg inteiro
+                  (resultRegister, state1) <- allocateRegister state
+                  (compareInstr, a, b, branch) <- floatCompareParts operator leftRegister rightRegister
+                  let state2 =
+                        giveBack
+                          rightRegister
+                          ( giveBack
+                              leftRegister
+                              state1 {tempRegisters = (destination, resultRegister) : remainingTemps}
+                          )
+                      doneLabel = "_fcmp_" ++ show index
+                  pure
+                    ( state2,
+                      [ "    " ++ compareInstr ++ " " ++ a ++ ", " ++ b,
+                        "    li " ++ resultRegister ++ ", 1",
+                        "    " ++ branch ++ " " ++ doneLabel,
+                        "    li " ++ resultRegister ++ ", 0",
+                        doneLabel ++ ":"
+                      ]
+                    )
+                else do
+                  -- aritmética real: resultado fica no reg esquerdo
+                  floatOp <- floatArithOp operator
+                  let state2 =
+                        giveBack
+                          rightRegister
+                          state {tempRegisters = (destination, leftRegister) : remainingTemps}
+                  pure
+                    ( state2,
+                      [ "    " ++ floatOp ++ " " ++ leftRegister ++ ", "
+                          ++ leftRegister ++ ", " ++ rightRegister ]
+                    )
+
     AssignUnOp destination operator (TempAtom operandTemp) -> do
       operandRegister <- lookupTempRegister state operandTemp
       let remainingTemps =
@@ -583,7 +741,8 @@ translateSingleInstr declaredVariables state index instruction =
     StoreVar name (TempAtom temp) -> do
       (register, state2) <- releaseTempRegister temp state
       ensureNoLiveTemps state2
-      pure (state2, ["    sw " ++ register ++ ", " ++ name])
+      let storeOp = if isFloatReg register then "s.s" else "sw"
+      pure (state2, ["    " ++ storeOp ++ " " ++ register ++ ", " ++ name])
 
     -- READ VAR
     ReadVar name -> do
@@ -612,11 +771,25 @@ translateSingleInstr declaredVariables state index instruction =
                     doneLabel ++ ":"
                   ]
                 )
-        -- Char type
         Just AST.CharType ->
-          pure (state, ["    li $v0, 12", "    syscall", "    sw $v0, " ++ name])
-
-        -- ReadVar, replace the `_ ->` fallback:
+          let flushLabel = "_read_char_flush_" ++ show index
+              doneLabel = "_read_char_done_" ++ show index
+           in pure
+                ( state,
+                  [ "    li $v0, 12",
+                    "    syscall",
+                    "    sw $v0, " ++ name,
+                    "    li $t0, 10",
+                    "    beq $v0, $t0, " ++ doneLabel,
+                    flushLabel ++ ":",
+                    "    li $v0, 12",
+                    "    syscall",
+                    "    bne $v0, $t0, " ++ flushLabel,
+                    doneLabel ++ ":"
+                  ]
+                )
+        Just AST.RealType ->
+          pure (state, ["    li $v0, 6", "    syscall", "    s.s $f0, " ++ name])
         _ ->
           pure (state, ["    li $v0, 5", "    syscall", "    sw $v0, " ++ name])
 
@@ -627,28 +800,24 @@ translateSingleInstr declaredVariables state index instruction =
       pure (state, [loopLabel ++ ":", "    li $v0, 12", "    syscall", "    li $t0, 10", "    bne $v0, $t0, " ++ loopLabel])
 
     -- WRITE atom(passado a $a0 para executar syscall)
-    -- Write Ints
     WriteValue PrintInt (TempAtom temp) -> do
       (register, state2) <- releaseTempRegister temp state
       ensureNoLiveTemps state2
       pure (state2, ["    move $a0, " ++ register, "    li $v0, 1", "    syscall"])
 
-    -- Write Reals -------------------- NEEDS CHANGING POSSIBLY
-    WriteValue PrintReal (TempAtom temp) -> do
-      (register, state2) <- releaseTempRegister temp state
-      ensureNoLiveTemps state2
-      pure (state2, ["    move $f12, " ++ register, "    li $v0, 2", "    syscall"])
-
-    -- Write String
-    WriteValue PrintString (VarAtom name) -> do
-      ensureNoLiveTemps state
-      pure (state, ["    la $a0, " ++ name, "    li $v0, 4", "    syscall"])
-
-    -- Write Char
     WriteValue PrintChar (TempAtom temp) -> do
       (register, state2) <- releaseTempRegister temp state
       ensureNoLiveTemps state2
       pure (state2, ["    move $a0, " ++ register, "    li $v0, 11", "    syscall"])
+
+    WriteValue PrintReal (TempAtom temp) -> do
+      (register, state2) <- releaseTempRegister temp state
+      ensureNoLiveTemps state2
+      pure (state2, ["    mov.s $f12, " ++ register, "    li $v0, 2", "    syscall"])
+
+    WriteValue PrintString (VarAtom name) -> do
+      ensureNoLiveTemps state
+      pure (state, ["    la $a0, " ++ name, "    li $v0, 4", "    syscall"])
 
     -- WRITE STRING
     WriteStringLiteral _ -> do
@@ -679,11 +848,14 @@ translateSingleInstr declaredVariables state index instruction =
           ["    beq " ++ register ++ ", $zero, " ++ name]
         )
 
--- carrega num, bool, var ou temp para um reg
+    other -> Left ("MIPS: unsupported instruction " ++ show other)
+
+-- carrega num, bool, var ou temp para um reg (inteiro ou float, conforme o reg)
 loadAtomIntoRegister :: String -> Atom -> Either String [String]
-loadAtomIntoRegister register (Number value) = do
-  immediate <- mipsInteger value
-  pure ["    li " ++ register ++ ", " ++ show immediate]
+loadAtomIntoRegister register (Number value)
+  | otherwise = do
+      immediate <- mipsInteger value
+      pure ["    li " ++ register ++ ", " ++ show immediate]
 loadAtomIntoRegister register (Boolean value) =
   pure
     [ "    li "
@@ -691,8 +863,9 @@ loadAtomIntoRegister register (Boolean value) =
         ++ ", "
         ++ if value then "1" else "0"
     ]
-loadAtomIntoRegister register (VarAtom name) =
-  pure ["    lw " ++ register ++ ", " ++ name]
+loadAtomIntoRegister register (VarAtom name)
+  | isFloatReg register = pure ["    l.s " ++ register ++ ", " ++ name]
+  | otherwise = pure ["    lw " ++ register ++ ", " ++ name]
 loadAtomIntoRegister _ (TempAtom temp) =
   Left ("MIPS: unexpected temporary in Assign: " ++ temp)
 
@@ -700,10 +873,11 @@ instructionAtoms :: Instr -> [Atom]
 instructionAtoms instruction =
   case instruction of
     Assign _ atom -> [atom]
+    IntToReal _ source -> [TempAtom source]
     AssignBinOp _ left _ right -> [left, right]
     AssignUnOp _ _ operand -> [operand]
     StoreVar _ atom -> [atom]
-    WriteValue printKind atom -> [atom]
+    WriteValue _ atom -> [atom]
     WriteStringLiteral _ -> []
     ReadVar _ -> []
     ReadLine -> []
@@ -722,6 +896,9 @@ instructionVariables instruction =
 
 stringLabel :: Int -> String
 stringLabel index = "__string_" ++ show index
+
+floatConstantLabel :: Int -> String
+floatConstantLabel index = "__float_constant_" ++ show index
 
 escapeMipsString :: String -> String
 escapeMipsString = concatMap escape

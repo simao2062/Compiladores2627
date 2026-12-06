@@ -36,11 +36,12 @@ data Input
 data WriteArg
     = WriteExpr Expr
     | WriteStringLiteral String
-    | WriteFormat Expr Double Double
+    | WriteFormat Expr Int Int
     deriving (Show, Eq)
 
 data Expr
-    = NumberExpr Double
+    = IntExpr Integer
+    | RealExpr Double
     | VariableExpr String
     | BinaryExpr BinOp Expr Expr
     | BooleanExpr Bool

@@ -8,7 +8,11 @@ import Data.Char (toLower)
 %wrapper "basic" --indica Alex que vamos gerar analizador lexical básico(recebe texto e devolve tokens)
 
 $digit = 0-9  --define algarismo
-@number = $digit+(\.$digit+)?  --um nº pode ser inteiro ou decimal
+-- @number = $digit+(\.$digit+)?  --um nº pode ser inteiro ou decimal
+
+@real = $digit+ \. $digit+
+@integer = $digit+
+
 $letter = [a-zA-Z]  -- define letras (maiusculas ou minusculas)
 @identifier = $letter [$letter $digit _]*  --um identificador começa com letra e pode ter letras, nºs ou _ depois
 @string = "'" [^'\n]* "'"  --trata de strings com aspas simples e que não podem ter aspas simples ou mud de linha no meio
@@ -16,7 +20,9 @@ tokens :-
 
 $white+    ; --ignorar carateres "brancos"(espaços, tabulaçoes e mud de linha)
 
-@number { \s -> Number (read s)} --reconhece nºs e converte para Double
+
+@real   { \s -> RealNumber (read s) }
+@integer { \s -> IntNumber (read s) }
 \{ [^\}]* \};                    --ignora os comentários {...}
 @string { \s -> StringLiteral (init (tail s)) }
 @identifier { identifierToken }
@@ -43,7 +49,8 @@ $white+    ; --ignorar carateres "brancos"(espaços, tabulaçoes e mud de linha)
 
 {
 data Token
-       = Number Double
+       = IntNumber Integer
+        | RealNumber Double
         | StringLiteral String
         | Identifier String
         | KProgram

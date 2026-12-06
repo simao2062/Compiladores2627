@@ -17,8 +17,10 @@ prettyPrintAST = unlines . render 0
   where
     render depth expression =
         case expression of
-            NumberExpr value ->
-                [indent depth ++ "NumberExpr " ++ show value]
+            IntExpr value ->
+                [indent depth ++ "IntExpr " ++ show value]
+            RealExpr value ->
+                [indent depth ++ "RealExpr " ++ show value]
             BooleanExpr value ->
                 [indent depth ++ "BooleanExpr " ++ show value]
             VariableExpr name ->
