@@ -45,3 +45,100 @@ declarações ou tipos pela SymbolTable.
 readln sem argumentos descarta os caracteres até ao fim da linha.
 Argumentos formatados (expr:largura:precisão) e números reais ainda não são
 suportados pelo backend MIPS atual.
+
+
+
+
+
+
+.data
+.align 2
+percentage: .space 4
+score: .space 4
+maxscore: .space 4
+__string_11: .asciiz "percentage is higher!"
+
+.text
+.globl main
+main:
+    addiu $sp, $sp, -48
+    sw $fp, 44($sp)
+    sw $ra, 40($sp)
+    addiu $fp, $sp, 48
+    li $t0, 80
+    sw $t0, percentage
+    li $t0, 16
+    sw $t0, score
+    li $t0, 20
+    sw $t0, maxscore
+__while_start_1:
+    lw $t0, percentage
+    li $t1, 40
+    sge $t0, $t0, $t1
+    beq $t0, $zero, __while_end_2
+    la $a0, __string_11
+    li $v0, 4
+    syscall
+    li $a0, 10
+    li $v0, 11
+    syscall
+    lw $t0, percentage
+    li $t1, 1
+    sub $t0, $t0, $t1
+    sw $t0, percentage
+    j __while_start_1
+__while_end_2:
+_readline_19:
+    li $v0, 12
+    syscall
+    li $t0, 10
+    bne $v0, $t0, _readline_19
+    move $sp, $fp
+    lw $ra, -8($sp)
+    lw $t3, -4($sp)
+    move $fp, $t3
+    li $v0, 10
+    syscall
+
+
+
+.data
+.align 2
+percentage: .space 4
+score: .space 4
+maxscore: .space 4
+__string_11: .asciiz "percentage is higher!"
+
+.text
+.globl main
+main:
+    li $t0, 80
+    sw $t0, percentage
+    li $t0, 16
+    sw $t0, score
+    li $t0, 20
+    sw $t0, maxscore
+__while_start_1:
+    lw $t0, percentage
+    li $t1, 40
+    sge $t0, $t0, $t1
+    beq $t0, $zero, __while_end_2
+    la $a0, __string_11
+    li $v0, 4
+    syscall
+    li $a0, 10
+    li $v0, 11
+    syscall
+    lw $t0, percentage
+    li $t1, 1
+    sub $t0, $t0, $t1
+    sw $t0, percentage
+    j __while_start_1
+__while_end_2:
+_readline_19:
+    li $v0, 12
+    syscall
+    li $t0, 10
+    bne $v0, $t0, _readline_19
+    li $v0, 10
+    syscall

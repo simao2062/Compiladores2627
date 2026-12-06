@@ -65,37 +65,21 @@ initialRegState =
 
 availableRegisters :: [String]
 availableRegisters =
-  [ "$t0",
-    "$t1",
-    "$t2",
-    "$t3",
-    "$t4",
-    "$t5",
-    "$t6",
-    "$t7",
-    "$t8",
-    "$t9",
-    "$s0",
-    "$s1",
-    "$s2",
-    "$s3",
-    "$s4",
-    "$s5",
-    "$s6",
-    "$s7"
-  ]
+  [ "$t0","$t1","$t2","$t3","$t4","$t5","$t6","$t7","$t8","$t9",
+    "$s0","$s1","$s2","$s3","$s4","$s5","$s6","$s7"]
 
 -- obtém reg de um temp
 lookupTempRegister :: RegState -> Temp -> Either String String
 lookupTempRegister state temp =
   case lookup temp (tempRegisters state) of
     Just register -> Right register
+    Nothing -> Left ("MIPS: temporary " ++ temp ++ " has no register") --caso nao haja reg para o temp
 
 -- reserva reg livre dentro dos disponiveis
 allocateRegister :: RegState -> Either String (String, RegState)
 allocateRegister state =
   case freeRegisters state of
-    --     [] -> Left "MIPS: ran out of available registers"
+    [] -> Left "MIPS: ran out of available registers"
     register : remaining ->
       Right
         ( register,
@@ -460,44 +444,19 @@ generateMIPS = generateMIPSWithVariables []
 
 generateMIPSWithVariables :: [Var] -> [Instr] -> Either String String
 generateMIPSWithVariables declaredVariables instructions = do
-  translated <- translateInstructions instructions --translates entire instruction list
+  translated <- translateInstructions instructions --handles reg aloc. and translates entire instruction list
   let variables = nub (declaredVariables ++ concatMap instructionVariables instructions)
       stringConstants =
         [ stringLabel index ++ ": .asciiz \"" ++ escapeMipsString value ++ "\""
         | (index, WriteString value) <- zip [0 ..] instructions
         ]
-      frameSize = alignToEight (8 + 4 * length destinations)
       dataSection =
         [".data", ".align 2"]
           ++ map (++ ": .space 4") variables
           ++ stringConstants
-      textSection =
-        [ "",
-          ".text",
-          ".globl main",
-          "main:",
-          "    addiu $sp, $sp, -" ++ show frameSize,
-          "    sw $fp, " ++ show (frameSize - 4) ++ "($sp)",
-          "    sw $ra, " ++ show (frameSize - 8) ++ "($sp)",
-          "    addiu $fp, $sp, " ++ show frameSize
-        ]
-      endSection =
-        [ "    move $sp, $fp",
-          "    lw $ra, -8($sp)",
-          "    lw $t3, -4($sp)",
-          "    move $fp, $t3",
-          "    li $v0, 10",
-          "    syscall"
-        ]
+      textSection = [ "", ".text", ".globl main", "main:"]
+      endSection =["    li $v0, 10", "    syscall"]
   pure (unlines (dataSection ++ textSection ++ translated ++ endSection))
-  where
-    destinations = [temp | Just temp <- map instructionDestination instructions]
-    tempNames = nub destinations
-    frameSize = alignToEight (8 + 4 * length tempNames)
-    tempOffsets =
-      [ (temp, -12 - 4 * index)
-      | (temp, index) <- zip tempNames [0 ..]
-      ]
 
 -- traduz instr intermédia
 translateInstructions :: [Instr] -> Either String [String]
@@ -622,22 +581,6 @@ loadAtomIntoRegister register (VarAtom name) =
 loadAtomIntoRegister _ (TempAtom temp) =
   Left ("MIPS: unexpected temporary in Assign: " ++ temp)
 
--- encontra pos de um temp na stack
-lookupTempOffset :: [(Temp, Int)] -> Temp -> Either String Int
-lookupTempOffset tempOffsets temp =
-  case lookup temp tempOffsets of
-    Just offset -> Right offset
-    Nothing -> Left ("MIPS: temporary " ++ temp ++ " has no stack slot")
-
--- ajuda a ver temps e vars usados
-instructionDestination :: Instr -> Maybe Temp
-instructionDestination instruction =
-  case instruction of
-    Assign destination _ -> Just destination
-    AssignBinOp destination _ _ _ -> Just destination
-    AssignUnOp destination _ _ -> Just destination
-    _ -> Nothing
-
 instructionAtoms :: Instr -> [Atom]
 instructionAtoms instruction =
   case instruction of
@@ -709,6 +652,3 @@ mipsInteger value
   | otherwise = Right integer
   where
     integer = round value
-
-alignToEight :: Int -> Int
-alignToEight bytes = ((bytes + 7) `div` 8) * 8
