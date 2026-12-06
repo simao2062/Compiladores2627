@@ -4,12 +4,15 @@ var
   i, limite: integer;
   continuar: boolean;
   nome: string;
+  teste: char;
 
 begin
   writeln('Introduza o nome:');
   readln(nome);
   writeln('Introduza i e limite:');
   readln(i, limite);
+
+  readln(teste);
 
   continuar := true;
 
@@ -40,5 +43,7 @@ begin
 
   if not continuar or (i <> limite) then
     writeln('A condicao final e verdadeira');
+
+  writeln(teste);
 
 end.

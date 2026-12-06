@@ -6,7 +6,7 @@ import SymbolTable (SymbolTable, SymbolInfo(..), Type(..), lookupSym, validateEx
 
 type Temp = String
 
-data PrintKind = PrintInt | PrintReal | PrintString
+data PrintKind = PrintInt | PrintReal | PrintString | PrintChar
   deriving (Show, Eq)
 
 data Instr
@@ -311,6 +311,10 @@ compileWriteArg symbols argument =
     AST.WriteExpr (AST.VariableExpr name)
       | Just (SymbolInfo TyString _) <- lookupSym name symbols ->
           Right [WriteValue PrintString (VarAtom name)]
+      | Just (SymbolInfo TyChar _) <- lookupSym name symbols ->
+          let (instructions, resultTemp) = compileExpr (AST.VariableExpr name)
+           in Right (instructions ++ [WriteValue PrintChar (TempAtom resultTemp)])
+           
     AST.WriteExpr expression ->
       let (instructions, resultTemp) = compileExpr expression
        in Right (instructions ++ [WriteValue (exprPrintKind symbols expression) (TempAtom resultTemp)])
@@ -485,7 +489,7 @@ renderInstrUnOp operator =
 printMIPS :: FilePath -> [Instr] -> IO ()
 printMIPS = printMIPSWithVariables []
 
-printMIPSWithVariables :: [Var] -> FilePath -> [Instr] -> IO ()
+printMIPSWithVariables :: [(Var, AST.PascalType)] -> FilePath -> [Instr] -> IO ()
 printMIPSWithVariables variables filePath instructions =
   case generateMIPSWithVariables variables instructions of
     Left message -> ioError (userError message)
@@ -495,25 +499,35 @@ printMIPSWithVariables variables filePath instructions =
 generateMIPS :: [Instr] -> Either String String
 generateMIPS = generateMIPSWithVariables []
 
-generateMIPSWithVariables :: [Var] -> [Instr] -> Either String String
+generateMIPSWithVariables :: [(Var, AST.PascalType)] -> [Instr] -> Either String String
 generateMIPSWithVariables declaredVariables instructions = do
-  translated <- translateInstructions instructions --handles reg aloc. and translates entire instruction list
-  let variables = nub (declaredVariables ++ concatMap instructionVariables instructions)
+  translated <- translateInstructions declaredVariables instructions --handles reg aloc. and translates entire instruction list
+  let variables = nub (map fst declaredVariables ++ concatMap instructionVariables instructions)
       stringConstants =
         [ stringLabel index ++ ": .asciiz \"" ++ escapeMipsString value ++ "\""
         | (index, WriteStringLiteral value) <- zip [0 ..] instructions
         ]
       dataSection =
         [".data", ".align 2"]
-          ++ map (++ ": .space 4") variables
+          ++ map (variableStorage declaredVariables) variables
           ++ stringConstants
       textSection = [ "", ".text", ".globl main", "main:"]
       endSection =["    li $v0, 10", "    syscall"]
   pure (unlines (dataSection ++ textSection ++ translated ++ endSection))
 
+variableStorage :: [(Var, AST.PascalType)] -> Var -> String
+variableStorage declaredVariables name =
+  name
+    ++ ": .space "
+    ++ show
+      ( case lookup name declaredVariables of
+          Just AST.StringType -> stringBufferSize
+          _ -> 4
+      )
+
 -- traduz instr intermédia
-translateInstructions :: [Instr] -> Either String [String]
-translateInstructions instructions =
+translateInstructions :: [(Var, AST.PascalType)] -> [Instr] -> Either String [String]
+translateInstructions declaredVariables instructions =
   go initialRegState (zip [0 ..] instructions)
   where
     go state [] = do
@@ -521,12 +535,12 @@ translateInstructions instructions =
       pure []
     go state ((index, instruction) : remaining) = do
       (nextState, currentCode) <-
-        translateSingleInstr state index instruction
+        translateSingleInstr declaredVariables state index instruction
       remainingCode <- go nextState remaining
       pure (currentCode ++ remainingCode)
 
-translateSingleInstr :: RegState -> Int -> Instr -> Either String (RegState, [String])
-translateSingleInstr state index instruction =
+translateSingleInstr :: [(Var, AST.PascalType)] -> RegState -> Int -> Instr -> Either String (RegState, [String])
+translateSingleInstr declaredVariables state index instruction =
   case instruction of
     -- VAR := atom
     Assign destination atom -> do
@@ -574,7 +588,37 @@ translateSingleInstr state index instruction =
     -- READ VAR
     ReadVar name -> do
       ensureNoLiveTemps state
-      pure (state, ["    li $v0, 5", "    syscall", "    sw $v0, " ++ name])
+      case lookup name declaredVariables of
+        Just AST.StringType ->
+          let scanLabel = "_read_string_scan_" ++ show index
+              terminateLabel = "_read_string_terminate_" ++ show index
+              doneLabel = "_read_string_done_" ++ show index
+           in pure
+                ( state,
+                  [ "    la $a0, " ++ name,
+                    "    li $a1, " ++ show stringBufferSize,
+                    "    li $v0, 8",
+                    "    syscall",
+                    "    la $t0, " ++ name,
+                    scanLabel ++ ":",
+                    "    lb $t1, 0($t0)",
+                    "    beq $t1, $zero, " ++ doneLabel,
+                    "    li $t2, 10",
+                    "    beq $t1, $t2, " ++ terminateLabel,
+                    "    addi $t0, $t0, 1",
+                    "    j " ++ scanLabel,
+                    terminateLabel ++ ":",
+                    "    sb $zero, 0($t0)",
+                    doneLabel ++ ":"
+                  ]
+                )
+        -- Char type
+        Just AST.CharType ->
+          pure (state, ["    li $v0, 12", "    syscall", "    sw $v0, " ++ name])
+
+        -- ReadVar, replace the `_ ->` fallback:
+        _ ->
+          pure (state, ["    li $v0, 5", "    syscall", "    sw $v0, " ++ name])
 
     -- READLINE
     ReadLine -> do
@@ -583,19 +627,28 @@ translateSingleInstr state index instruction =
       pure (state, [loopLabel ++ ":", "    li $v0, 12", "    syscall", "    li $t0, 10", "    bne $v0, $t0, " ++ loopLabel])
 
     -- WRITE atom(passado a $a0 para executar syscall)
+    -- Write Ints
     WriteValue PrintInt (TempAtom temp) -> do
       (register, state2) <- releaseTempRegister temp state
       ensureNoLiveTemps state2
       pure (state2, ["    move $a0, " ++ register, "    li $v0, 1", "    syscall"])
 
+    -- Write Reals -------------------- NEEDS CHANGING POSSIBLY
     WriteValue PrintReal (TempAtom temp) -> do
       (register, state2) <- releaseTempRegister temp state
       ensureNoLiveTemps state2
       pure (state2, ["    move $f12, " ++ register, "    li $v0, 2", "    syscall"])
 
+    -- Write String
     WriteValue PrintString (VarAtom name) -> do
       ensureNoLiveTemps state
       pure (state, ["    la $a0, " ++ name, "    li $v0, 4", "    syscall"])
+
+    -- Write Char
+    WriteValue PrintChar (TempAtom temp) -> do
+      (register, state2) <- releaseTempRegister temp state
+      ensureNoLiveTemps state2
+      pure (state2, ["    move $a0, " ++ register, "    li $v0, 11", "    syscall"])
 
     -- WRITE STRING
     WriteStringLiteral _ -> do
