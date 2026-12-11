@@ -5,3 +5,4 @@ test
 Lexer.hs
 Parser.hs
 *.s
+*.zip
